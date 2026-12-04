@@ -108,8 +108,8 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 nav.tabs button{background:none;border:0;min-height:60px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current=true]{color:var(--cor);font-weight:600}
-.cam{position:fixed;right:calc(max(16px,calc(50% - 364px)) + 72px);bottom:calc(82px + env(safe-area-inset-bottom));height:48px;border-radius:24px;border:0;background:var(--pet);color:#fff;padding:0 16px 0 12px;display:none;align-items:center;gap:6px;font-weight:600;box-shadow:0 6px 18px #0003;z-index:6}
-.cam svg{width:22px;height:22px}.cam.on{display:flex}
+.cam{position:fixed;right:calc(max(16px,calc(50% - 364px)) + 72px);bottom:calc(82px + env(safe-area-inset-bottom));width:52px;height:52px;border-radius:50%;border:0;background:var(--pet);color:#fff;padding:0;display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px #0003;z-index:6}
+.cam svg{width:26px;height:26px}.cam.on{display:flex}
 .fab{position:fixed;right:max(16px,calc(50% - 364px));bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--cor);color:#fff;font-size:32px;line-height:1;box-shadow:0 6px 18px #0004;z-index:6}
 .fab span{display:none}
 nav.tabs .brand{display:none}
@@ -139,13 +139,13 @@ nav.tabs .brand{display:none}
   nav.tabs .kbd{display:block;margin-top:auto;font-size:13px;color:var(--mute);padding:8px}
   .fab{width:auto;height:52px;border-radius:26px;padding:0 22px 0 18px;font-size:18px;font-weight:600;display:flex;align-items:center;gap:8px;right:40px;bottom:28px}
   .fab b{font-size:28px;font-weight:400;line-height:1}.fab span{display:inline}
-  .cam{right:auto;left:256px;bottom:28px;height:52px;border-radius:26px}
+  .cam{right:auto;left:256px;bottom:28px}
   .sheet{align-items:center}
   .panel{border-radius:20px;max-width:600px;max-height:86vh;padding:24px}
   .toast{bottom:100px}
 }
 </style>
-<button class="cam on" id="cam" aria-label="Vyfotit účtenku" title="Vyfotit účtenku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Účtenka</button>
+<button class="cam on" id="cam" aria-label="Vyfotit účtenku" title="Vyfotit účtenku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
 <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
 <input type="file" id="galFile" accept="image/*" hidden>
 <button class="fab" id="fab" aria-label="Přidat záznam" title="Přidat záznam (N)"><b>+</b><span>Přidat záznam</span></button>
