@@ -6,8 +6,9 @@
 <title>Kniha auta</title>
 <meta name="theme-color" content="#0f3d3e">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -16,7 +17,8 @@
    IDEA: a fuel-station receipt + a car's trip computer.
    PICTURE: big "kolik mě auto stojí" readout with a monthly bar strip.
    COLOUR and TYPE: deep petrol ground, mint panels, coral for money out; Barlow Condensed figures, Barlow text.
-   LAYOUT: one column for the phone, sticky tabs at the bottom, bottom-sheet forms. */
+   LAYOUT: phone = one column, tabs at the bottom, bottom-sheet forms;
+           PC (>=1000px) = side rail, two-column dashboard, centred dialogs. */
 :root{color-scheme:light dark;--bg:light-dark(#f2f6f4,#0b1617);--card:light-dark(#fff,#132325);--ink:light-dark(#102224,#e5efec);--mute:light-dark(#5b6f70,#90a6a5);--line:light-dark(#dbe5e2,#22393b);--pet:#0f3d3e;--mint:#cdeedd;--cor:#e8553a;--grn:#1f8a5b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -32,7 +34,9 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--cor);outline-offset
 <style>
 .top{background:var(--pet);color:#eaf7f1;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px) 22px}
 .top .row{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:760px;margin:0 auto}
-.top h1{font:700 28px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em}
+.top h1{font:700 28px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em;display:flex;align-items:center;gap:10px}
+.top h1 .tp{display:none}
+.top h1 img{width:40px;height:40px;border-radius:10px;box-shadow:0 0 0 1px #ffffff30}
 .top select{background:#ffffff1a;border:1px solid #ffffff40;border-radius:10px;padding:8px 10px;color:#fff;min-height:44px}
 .top select option{color:#102224}
 .hero{max-width:760px;margin:14px auto 0}
@@ -47,7 +51,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--cor);outline-offset
 .status{font-size:13px;color:#b9dccd;margin-top:10px}
 </style>
 <header class="top">
-  <div class="row"><h1>Kniha auta</h1><select id="year" aria-label="Rok"></select></div>
+  <div class="row"><h1><img src="icon-192.png" alt=""><span class="tm">Kniha auta</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
   <div class="hero">
     <div class="lbl">Auto mě letos skutečně stálo</div>
     <div class="big num" id="net">0 Kč</div>
@@ -94,6 +98,9 @@ main{max-width:760px;margin:0 auto;padding:16px max(4vw,12px)}
 .btn.red{background:var(--cor)}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--mute)}
+.dash,.dash .col{display:grid;gap:14px;align-content:start}.dash .card{margin:0}
+nav.tabs .kbd{display:none}
+@media(hover:hover){.list .it:hover{background:var(--bg)}.btn:hover{filter:brightness(1.08)}.btn.ghost:hover{background:var(--bg)}}
 </style>
 <main id="view"></main>
 
@@ -106,10 +113,42 @@ nav.tabs button[aria-current=true]{color:var(--cor);font-weight:600}
 .cam svg{width:22px;height:22px}.cam.on{display:flex}
 .scanbtn{width:100%;margin-bottom:12px;display:none;align-items:center;justify-content:center;gap:8px}.scanbtn.on{display:flex}
 .fab{position:fixed;right:max(16px,calc(50% - 364px));bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--cor);color:#fff;font-size:32px;line-height:1;box-shadow:0 6px 18px #0004;z-index:6}
+.fab span{display:none}
+nav.tabs .brand{display:none}
+/* úzké telefony: menší popisky záložek */
+@media(max-width:360px){nav.tabs button{font-size:11px}nav.tabs button svg{width:20px;height:20px}}
+/* PC a tablet na šířku */
+@media(min-width:1000px){
+  body{padding-bottom:0;padding-left:236px}
+  .top{padding:26px 40px 26px}
+  .top .row,.hero,main{max-width:1180px}
+  .top h1 img{display:none}
+  main{padding:24px 40px 96px}
+  .hero .big{font-size:64px}
+  .dash{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.dash .c-y{grid-column:1/-1}
+  .top h1 .tm{display:none}.top h1 .tp{display:inline}
+  .bars{height:170px}
+  .tabview{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}.tabview>.card{margin:0}
+  .tabview>.card:first-child{position:sticky;top:20px}
+  .tabview .tabsum{flex-direction:column;align-items:flex-start}
+  nav.tabs{top:0;right:auto;width:236px;display:flex;flex-direction:column;gap:4px;border-top:0;border-right:1px solid var(--line);padding:18px 14px}
+  nav.tabs .brand{display:flex;align-items:center;gap:10px;font:700 24px "Barlow Condensed",sans-serif;padding:4px 8px 18px}
+  nav.tabs .brand img{width:44px;height:44px;border-radius:11px}
+  nav.tabs button{flex-direction:row;justify-content:flex-start;gap:12px;min-height:46px;font-size:16px;padding:0 14px;border-radius:12px}
+  nav.tabs button:hover{background:var(--bg);color:var(--ink)}
+  nav.tabs button[aria-current=true]{background:color-mix(in srgb,var(--cor) 13%,transparent)}
+  nav.tabs .kbd{display:block;margin-top:auto;font-size:13px;color:var(--mute);padding:8px}
+  .fab{width:auto;height:52px;border-radius:26px;padding:0 22px 0 18px;font-size:18px;font-weight:600;display:flex;align-items:center;gap:8px;right:40px;bottom:28px}
+  .fab b{font-size:28px;font-weight:400;line-height:1}.fab span{display:inline}
+  .cam{right:auto;left:256px;bottom:28px;height:52px;border-radius:26px}
+  .sheet{align-items:center}
+  .panel{border-radius:20px;max-width:600px;max-height:86vh;padding:24px}
+  .toast{bottom:100px}
+}
 </style>
 <button class="cam" id="cam" aria-label="Vyfotit účtenku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>Účtenka</button>
 <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
-<button class="fab" id="fab" aria-label="Přidat záznam">+</button>
+<button class="fab" id="fab" aria-label="Přidat záznam" title="Přidat záznam (N)"><b>+</b><span>Přidat záznam</span></button>
 <nav class="tabs" id="tabs"></nav>
 
 <style>
@@ -117,6 +156,7 @@ nav.tabs button[aria-current=true]{color:var(--cor);font-weight:600}
 .sheet.on{display:flex}
 .panel{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease-out}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
+@media(min-width:1000px){@keyframes up{from{transform:translateY(12px) scale(.98);opacity:.4}}}
 .panel h3{font:700 24px "Barlow Condensed",sans-serif;margin:0 0 12px}
 .types{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
 .types button{flex:none;border:1px solid var(--line);background:none;border-radius:20px;padding:8px 14px;min-height:40px}
@@ -247,7 +287,7 @@ function totals(list){
 function rowHTML(e){
   const d=new Date(e.date+'T12:00:00'),dd=isNaN(d)?'':d.getDate(),mm=isNaN(d)?'':d.toLocaleDateString('cs-CZ',{month:'short'});
   let title='',sub='';
-  if(e.type==='fuel'){title=nf(e.liters)+' l nafty';const pl=num(e.liters)?num(e.amount)/num(e.liters):0;sub=(pl?nf(pl)+' Kč/l':'')+(e.odo?' · '+nf(e.odo,0)+' km':'')+(e.place?' · '+e.place:'')+(e.note?' · '+e.note:'')}
+  if(e.type==='fuel'){title=num(e.liters)?nf(e.liters)+' l nafty':'Tankování';const pl=num(e.liters)?num(e.amount)/num(e.liters):0;sub=[pl?nf(pl)+' Kč/l':'',num(e.odo)?nf(e.odo,0)+' km':'',e.place,e.note].filter(Boolean).join(' · ')}
   else if(e.type==='friend'){title=e.who||'Kamarád';sub=e.note||''}
   else if(e.type==='trip'){const c=tripCalc(e);title=(e.note||'Služební cesta');sub=num(e.km)?nf(e.km,0)+' km · nafta '+kc(c.f)+' · amortizace '+kc(c.a):'celková náhrada'}
   else{title=e.note||e.cat;sub=[e.note?e.cat:'',e.place].filter(Boolean).join(' · ')}
@@ -266,27 +306,28 @@ function render(){
   $('net').textContent=kc(t.net);$('kCost').textContent=kc(t.cost);$('kFr').textContent=kc(t.friend);$('kTrip').textContent=kc(t.tripPaid);
   $('kPerKm').textContent=t.kmFuel>0?nf(t.fuel/t.kmFuel)+' Kč':'–';
   $('netsub').textContent=t.tripWait>0?'+ čeká na proplacení '+kc(t.tripWait):'náklady − příspěvky − proplacené služební cesty';
-  $('tabs').innerHTML=[['home','Přehled'],...Object.entries(TYPES).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('');
+  $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">Kniha auta</div>'+[['home','Přehled'],...Object.entries(TYPES).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
+  $('ttl').textContent=S.tab==='home'?'Přehled':TYPES[S.tab].n;
   const v=$('view');
   if(S.tab==='home'){
     const m=Array.from({length:12},(_,i)=>({o:0,p:0}));
     for(const e of L){const i=+(e.date||'').slice(5,7)-1;if(i<0||i>11)continue;TYPES[e.type].out?m[i].o+=val(e):(e.type!=='trip'||e.paid)&&(m[i].p+=val(e))}
     const mx=Math.max(1,...m.map(x=>x.o+x.p));
     const parts=[['Nafta',t.fuel],['Provoz',t.run],['Doplňky',t.acc]];
-    v.innerHTML=`<section class="card"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>příspěvky a proplacené cesty</span></div></section>
-    <section class="card split"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div></section>
-    <section class="card"><h2>Poslední záznamy</h2>${listHTML(L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,8))}</section>
-    <section class="card"><h2>Synchronizace a záloha</h2>
+    v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>příspěvky a proplacené cesty</span></div></section>
+    <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div></section>
+    </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section></div>
+    <section class="card c-y"><h2>Synchronizace a záloha</h2>
       <p class="note">Data jsou v zařízení a synchronizují se přes Google Disk mezi telefonem a PC. Funguje i offline – synchronizace proběhne, až budeš online.</p>
       <div class="btns"><button class="btn" id="syncBtn">Synchronizovat</button><button class="btn ghost" id="connBtn">Připojení</button><button class="btn ghost" id="expJson">Záloha (JSON)</button><button class="btn ghost" id="expCsv">Export do Excelu (CSV)</button><button class="btn ghost" id="impBtn">Obnovit ze zálohy</button><button class="btn ghost" id="setBtn">Sazby služebních cest</button></div>
-      <div id="dumpBox"></div></section>`;
+      <div id="dumpBox"></div></section></div>`;
   }else{
     const list=L.filter(e=>e.type===S.tab),ty=TYPES[S.tab];let sum=0;list.forEach(e=>sum+=val(e));
     let extra='';
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
     if(S.tab==='fuel')extra=`<p class="note">${nf(t.liters,1)} l${t.liters?' · průměr '+nf(t.fuel/t.liters)+' Kč/l':''}${t.kmFuel?' · ujeto '+nf(t.kmFuel,0)+' km · '+nf(t.liters/t.kmFuel*100,1)+' l/100 km (orientačně)':''}</p>`;
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
-    v.innerHTML=`<section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} ${S.year}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section>`;
+    v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} ${S.year}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section></div>`;
   }
 }
 
@@ -304,6 +345,7 @@ function openForm(type,e){
   p.innerHTML=`<h3>${isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&!e.scanned?`<button type="button" class="btn ghost scanbtn ${canScan?'on':''}" id="scanIn">Vyfotit nebo vybrat účtenku</button>`:''}${isNew?`<div class="types">${Object.entries(TYPES).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm">${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
   $('sheet').classList.add('on');
   const frm=$('frm');
+  if(matchMedia('(hover:hover) and (min-width:1000px)').matches)setTimeout(()=>frm.querySelector('input,select')?.focus(),30);
   const upd=()=>{if(e.type!=='trip')return;const d=Object.fromEntries(new FormData(frm));const c=tripCalc(d);$('calc').innerHTML=`<div class="r"><span>Nafta ${nf(num(d.km)*num(d.cons)/100,1)} l</span><span class="num">${kc(c.f)}</span></div><div class="r"><span>Amortizace</span><span class="num">${kc(c.a)}</span></div><div class="tot num">${kc(c.t)}</div>`};
   frm.addEventListener('input',upd);upd();
   p.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>openForm(b.dataset.ty));
@@ -409,7 +451,7 @@ document.addEventListener('click',ev=>{
   const tb=ev.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;render();scrollTo(0,0);return}
   const it=ev.target.closest('.it');if(it){const e=S.entries.find(x=>x.id===it.dataset.id);if(e)openForm(e.type,e);return}
   const id=ev.target.id;
-  if(id==='fab')openForm(S.tab==='home'?'fuel':S.tab);
+  if(ev.target.closest('#fab'))openForm(S.tab==='home'?'fuel':S.tab);
   else if(ev.target.closest('#cam'))$('camFile').click();
   else if(id==='expJson')offer('kniha-auta-zaloha-'+today()+'.json',JSON.stringify({app:'kniha-auta',exported:today(),settings:S.settings,entries:S.entries,dead:S.dead},null,1));
   else if(id==='expCsv')offer('kniha-auta-'+today()+'.csv',csv());
@@ -419,7 +461,8 @@ document.addEventListener('click',ev=>{
   else if(id==='syncBtn')sync(true);
   else if(ev.target===$('sheet'))close();
 });
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape')close()});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){close();return}
+  if((ev.key==='n'||ev.key==='N')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!$('sheet').classList.contains('on')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){ev.preventDefault();openForm(S.tab==='home'?'fuel':S.tab)}});
 $('year').onchange=ev=>{S.year=+ev.target.value;render()};
 $('importFile').onchange=ev=>{const f=ev.target.files[0];if(f)importJSON(f);ev.target.value=''};
 $('camFile').onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)scan(f)};

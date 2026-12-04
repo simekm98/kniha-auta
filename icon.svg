@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Kniha auta: perokresba kompaktního MPV (styl VW Touran) ve 3/4 pohledu zepředu -->
+  <rect width="512" height="512" fill="#0f3d3e"/>
+  <g transform="translate(256 256) scale(.86) translate(-250 -266)">
+  <ellipse cx="262" cy="372" rx="215" ry="22" fill="#0a2b2c" transform="rotate(-10 262 372)"/>
+  <g fill="none" stroke="#eaf7f1" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+    <!-- bok karoserie -->
+    <path d="M100 300 L186 266 Q220 214 262 178 Q340 160 418 156 Q440 156 443 176 L447 284 Q447 300 434 302 L408 306
+             A36 36 0 0 0 340 316 L208 338 A40 40 0 0 0 134 350 L106 352 Q98 350 98 340 Z" fill="#cdeedd" fill-opacity=".14"/>
+    <!-- čelo s nárazníkem -->
+    <path d="M100 300 L58 282 Q50 280 50 290 L52 322 Q54 332 64 336 L106 352" fill="#cdeedd" fill-opacity=".06"/>
+    <!-- kapota, čelní sklo, střecha -->
+    <path d="M58 282 Q100 262 146 248 L186 266" fill="#cdeedd" fill-opacity=".1"/>
+    <path d="M146 248 Q180 200 222 158 L262 178 Q220 214 186 266 Z" fill="#9fd4c4" fill-opacity=".35"/>
+    <path d="M222 158 Q300 142 392 140 Q412 140 418 156"/>
+    <path d="M250 168 L408 149" stroke-width="5"/>
+    <!-- boční okna -->
+    <path d="M208 262 Q232 224 266 192 L322 186 L322 252 Z" fill="#9fd4c4" fill-opacity=".35"/>
+    <path d="M336 184 L394 178 L396 243 L336 250 Z" fill="#9fd4c4" fill-opacity=".35"/>
+    <path d="M408 176 L428 174 Q434 174 434 180 L435 238 L410 241 Z" fill="#9fd4c4" fill-opacity=".35"/>
+    <!-- dveře a lišta -->
+    <path d="M207 262 L209 336 M329 252 L331 318" stroke-width="6"/>
+    <path d="M222 300 L320 287 M342 284 L404 277" stroke-width="7"/>
+    <!-- zrcátko -->
+    <path d="M204 256 L190 250 L194 240 L208 244" stroke-width="6" fill="#0f3d3e"/>
+    <!-- světla a maska -->
+    <path d="M84 297 L98 303 L98 312 L84 306 Z M54 285 L68 291 L68 300 L54 294 Z" fill="#eaf7f1" stroke-width="4"/>
+    <path d="M73 296 L80 299 M60 316 L96 331" stroke-width="5"/>
+  </g>
+  <!-- kola -->
+  <g stroke="#eaf7f1" stroke-width="9">
+    <circle cx="171" cy="350" r="32" fill="#0f3d3e"/>
+    <circle cx="374" cy="318" r="29" fill="#0f3d3e"/>
+    <circle cx="171" cy="350" r="11" fill="#e8553a" stroke-width="6"/>
+    <circle cx="374" cy="318" r="10" fill="#e8553a" stroke-width="6"/>
+  </g>
+</g>
+</svg>

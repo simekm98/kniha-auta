@@ -13,6 +13,10 @@ Data se ukládají v zařízení (funguje i offline) a synchronizují se přes s
 `kniha-auta-data.json` na **tvém Google Disku**. Tak máš stejná data na telefonu i na PC.
 Jde o jeden statický soubor `index.html`, žádný server.
 
+Rozložení se přizpůsobí zařízení: na **telefonu** jsou záložky dole a formuláře vyjíždějí zespodu,
+na **PC** (šířka od 1000 px) je menu v levém panelu, přehled ve dvou sloupcích a formuláře jako dialog
+uprostřed. Na PC otevře klávesa **N** nový záznam a **Esc** ho zavře.
+
 Výchozí sazby pro služební cesty platí pro rok 2026: amortizace 5,90 Kč/km
 (vyhl. 573/2025 Sb.), vyhlášková cena nafty 44,50 Kč/l od 1. 6. 2026 (vyhl. 78/2026 Sb.).
 Měníš je v aplikaci v Přehledu → Sazby služebních cest.
