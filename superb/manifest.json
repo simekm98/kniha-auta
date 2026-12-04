@@ -1,0 +1,29 @@
+{
+  "name": "Superb",
+  "short_name": "Superb",
+  "description": "Evidence nákladů na Superb: nafta, provoz, doplňky, spolujízda a služební cesty.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#3b4249",
+  "theme_color": "#3b4249",
+  "lang": "cs",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

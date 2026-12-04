@@ -1,4 +1,16 @@
-# Touran – kniha auta
+# Kniha auta (Touran, Superb, …)
+
+| Auto | Adresa |
+|---|---|
+| Touran | https://simekm98.github.io/kniha-auta/ |
+| Superb | https://simekm98.github.io/kniha-auta/superb/ |
+
+Kód je společný (`app.js`, `app.css`). Každé auto má vlastní složku s `index.html` (název, barvy,
+palivo, klíč pro data v zařízení a jméno souboru na Disku v `window.CAR`), ikonami, `car.png`,
+`manifest.json` a `sw.js`. Nové auto = zkopírovat složku `superb/`, změnit `window.CAR`, barvy a obrázky.
+Data jednotlivých aut jsou oddělená (v zařízení i na Google Disku).
+
+## Touran – kniha auta
 
 Mobilní webová aplikace (PWA) pro evidenci nákladů na auto:
 
