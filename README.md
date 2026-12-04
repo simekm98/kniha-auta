@@ -7,7 +7,8 @@ Mobilní webová aplikace (PWA) pro evidenci nákladů na auto:
 - **Doplňky**: Webasto, výbava, elektronika, nosiče, spaní v autě
 - **Spolujízda**: příspěvky od spolujezdců, součet za každého
 - **Služebky**: km × spotřeba × cena nafty + km × amortizace, stav čeká / proplaceno
-- **Účtenky**: vyfotíš účtenku a Gemini vyplní sekci, kategorii, částku, datum a místo
+- **Účtenky**: u tankování, provozu a doplňků vyfotíš nebo vybereš účtenku. Fotka se při synchronizaci
+  zálohuje do složky *Kniha auta – účtenky* na Google Disku. S Gemini klíčem se údaje navíc vyplní samy.
 
 Data se ukládají v zařízení (funguje i offline) a synchronizují se přes soubor
 `kniha-auta-data.json` na **tvém Google Disku**. Tak máš stejná data na telefonu i na PC.
