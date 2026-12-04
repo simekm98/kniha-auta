@@ -160,7 +160,7 @@ const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));r
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
-const tripCalc=e=>{const km=num(e.km),f=km*num(e.cons)/100*num(e.price),a=km*num(e.rate);return{f,a,t:f+a}};
+const tripCalc=e=>{if(!num(e.km)&&num(e.amount))return{f:0,a:0,t:num(e.amount)};const km=num(e.km),f=km*num(e.cons)/100*num(e.price),a=km*num(e.rate);return{f,a,t:f+a}};
 const val=e=>e.type==='trip'?tripCalc(e).t:num(e.amount);
 /* ---------- local storage + Google Drive sync ---------- */
 const DEFAULT_CLIENT_ID=''; // volitelně sem vlož OAuth Client ID, ať ho nemusíš zadávat na každém zařízení
@@ -249,7 +249,7 @@ function rowHTML(e){
   let title='',sub='';
   if(e.type==='fuel'){title=nf(e.liters)+' l nafty';const pl=num(e.liters)?num(e.amount)/num(e.liters):0;sub=(pl?nf(pl)+' Kč/l':'')+(e.odo?' · '+nf(e.odo,0)+' km':'')+(e.place?' · '+e.place:'')+(e.note?' · '+e.note:'')}
   else if(e.type==='friend'){title=e.who||'Kamarád';sub=e.note||''}
-  else if(e.type==='trip'){const c=tripCalc(e);title=(e.note||'Služební cesta');sub=nf(e.km,0)+' km · nafta '+kc(c.f)+' · amortizace '+kc(c.a)}
+  else if(e.type==='trip'){const c=tripCalc(e);title=(e.note||'Služební cesta');sub=num(e.km)?nf(e.km,0)+' km · nafta '+kc(c.f)+' · amortizace '+kc(c.a):'celková náhrada'}
   else{title=e.note||e.cat;sub=[e.note?e.cat:'',e.place].filter(Boolean).join(' · ')}
   const pill=e.type==='trip'?(e.paid?'<span class="pill">proplaceno</span>':'<span class="pill w">čeká</span>'):'';
   const inc=!TYPES[e.type].out;
