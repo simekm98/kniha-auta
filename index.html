@@ -58,7 +58,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--cor);outline-offset
     <div class="sub" id="netsub" hidden></div>
     <div class="kpis">
       <div class="kpi"><span>Náklady celkem</span><b class="num" id="kCost">0 Kč</b></div>
-      <div class="kpi plus"><span>Příspěvek</span><b class="num" id="kFr">0 Kč</b></div>
+      <div class="kpi plus"><span>Spolujízda</span><b class="num" id="kFr">0 Kč</b></div>
       <div class="kpi plus"><span>Služební cesty</span><b class="num" id="kTrip">0 Kč</b></div>
       <div class="kpi"><span>Nafta / km</span><b class="num" id="kPerKm">–</b></div>
     </div>
@@ -179,7 +179,7 @@ const TYPES={
   fuel:{n:'Nafta',out:true},
   run:{n:'Provoz',out:true,cats:['Pojištění','Servis a opravy','Pneumatiky','Dálniční známka','STK / emise','Mytí a údržba','Parkování a mýto','Jiné']},
   acc:{n:'Doplňky',out:true,cats:['Topení / Webasto','Výbava interiéru','Elektronika','Nosiče a boxy','Spaní v autě','Jiné']},
-  friend:{n:'Kamarádi',out:false},
+  friend:{n:'Spolujízda',out:false},
   trip:{n:'Služebky',out:false}
 };
 const ICONS={
@@ -290,7 +290,7 @@ function rowHTML(e){
   const d=new Date(e.date+'T12:00:00'),dd=isNaN(d)?'':d.getDate(),mm=isNaN(d)?'':d.toLocaleDateString('cs-CZ',{month:'short'});
   let title='',sub='';
   if(e.type==='fuel'){title=num(e.liters)?nf(e.liters)+' l nafty':'Tankování';const pl=num(e.liters)?num(e.amount)/num(e.liters):0;sub=[pl?nf(pl)+' Kč/l':'',num(e.odo)?nf(e.odo,0)+' km':'',e.place,e.note].filter(Boolean).join(' · ')}
-  else if(e.type==='friend'){title=e.who||'Kamarád';sub=e.note||''}
+  else if(e.type==='friend'){title=e.who||'Spolujízda';sub=e.note||''}
   else if(e.type==='trip'){const c=tripCalc(e);title=(e.note||'Služební cesta');sub=num(e.km)?nf(e.km,0)+' km · nafta '+kc(c.f)+' · amortizace '+kc(c.a):'celková náhrada'}
   else{title=e.note||e.cat;sub=[e.note?e.cat:'',e.place].filter(Boolean).join(' · ')}
   const pill=e.type==='trip'?(e.paid?'<span class="pill">proplaceno</span>':'<span class="pill w">čeká</span>'):'';
@@ -316,7 +316,7 @@ function render(){
     for(const e of L){const i=+(e.date||'').slice(5,7)-1;if(i<0||i>11)continue;TYPES[e.type].out?m[i].o+=val(e):(e.type!=='trip'||e.paid)&&(m[i].p+=val(e))}
     const mx=Math.max(1,...m.map(x=>x.o+x.p));
     const parts=[['Nafta',t.fuel],['Provoz',t.run],['Doplňky',t.acc]];
-    v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>příspěvky a proplacené cesty</span></div></section>
+    v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>spolujízda a proplacené cesty</span></div></section>
     <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div></section>
     </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section></div>
     <section class="card c-y"><h2>Synchronizace a záloha</h2>

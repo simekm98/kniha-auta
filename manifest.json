@@ -1,7 +1,7 @@
 {
   "name": "Kniha auta",
   "short_name": "Kniha auta",
-  "description": "Evidence nákladů na auto: nafta, provoz, doplňky, příspěvky od kamarádů a služební cesty.",
+  "description": "Evidence nákladů na auto: nafta, provoz, doplňky, spolujízda a služební cesty.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

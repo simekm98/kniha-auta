@@ -5,7 +5,7 @@ Mobilní webová aplikace (PWA) pro evidenci nákladů na auto:
 - **Nafta**: částka, litry, tachometr, místo → cena za litr a orientační spotřeba
 - **Provoz**: pojištění, servis, pneumatiky, dálniční známka, STK, mytí, parkování
 - **Doplňky**: Webasto, výbava, elektronika, nosiče, spaní v autě
-- **Kamarádi**: příspěvky od kamarádů, součet za každého
+- **Spolujízda**: příspěvky od spolujezdců, součet za každého
 - **Služebky**: km × spotřeba × cena nafty + km × amortizace, stav čeká / proplaceno
 - **Účtenky**: vyfotíš účtenku a Gemini vyplní sekci, kategorii, částku, datum a místo
 
