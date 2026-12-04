@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Kniha auta</title>
-<meta name="theme-color" content="#0f3d3e">
+<title>Touran</title>
+<meta name="theme-color" content="#14406a">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Touran">
+<meta name="application-name" content="Touran">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -18,7 +20,7 @@
    COLOUR and TYPE: deep petrol ground, mint panels, coral for money out; Barlow Condensed figures, Barlow text.
    LAYOUT: phone = one column, tabs at the bottom, bottom-sheet forms;
            PC (>=1000px) = side rail, two-column dashboard, centred dialogs. */
-:root{color-scheme:light dark;--bg:light-dark(#f2f6f4,#0b1617);--card:light-dark(#fff,#132325);--ink:light-dark(#102224,#e5efec);--mute:light-dark(#5b6f70,#90a6a5);--line:light-dark(#dbe5e2,#22393b);--pet:#0f3d3e;--mint:#cdeedd;--cor:#e8553a;--grn:#1f8a5b}
+:root{color-scheme:light dark;--bg:light-dark(#f1f5f9,#08121b);--card:light-dark(#fff,#0f1e2b);--ink:light-dark(#0f1f2d,#e4edf5);--mute:light-dark(#56697b,#8ea4b8);--line:light-dark(#d8e2ec,#1e3447);--pet:#14406a;--mint:#cfe2f4;--cor:#d6213d;--grn:#1f8a5b}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -31,28 +33,28 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--cor);outline-offset
 <body>
 
 <style>
-.top{background:var(--pet);color:#eaf7f1;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px) 22px;position:relative;overflow:hidden;isolation:isolate}
+.top{background:linear-gradient(160deg,#1d5488 0%,var(--pet) 55%,#0e2f50 100%);color:#eaf2fb;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px) 22px;position:relative;overflow:hidden;isolation:isolate}
 .top .car{position:absolute;z-index:-1;pointer-events:none;user-select:none;opacity:.2;width:min(64vw,400px);right:-4vw;top:calc(64px + env(safe-area-inset-top))}
 .top .row{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:760px;margin:0 auto}
 .top h1{font:700 28px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em;display:flex;align-items:center;gap:10px}
 .top h1 .tp{display:none}
 .top h1 img{width:40px;height:40px;border-radius:10px;box-shadow:0 0 0 1px #ffffff30}
 .top select{background:#ffffff1a;border:1px solid #ffffff40;border-radius:10px;padding:8px 10px;color:#fff;min-height:44px}
-.top select option{color:#102224}
+.top select option{color:#0f1f2d}
 .hero{max-width:760px;margin:18px auto 0}
-.hero .lbl{font-size:14px;color:#b9dccd}
+.hero .lbl{font-size:14px;color:#b5cde6}
 .hero .big{font-size:clamp(44px,13vw,68px);line-height:1;color:#fff}
-.hero .sub{font-size:14px;color:#b9dccd;margin-top:4px}
+.hero .sub{font-size:14px;color:#b5cde6;margin-top:4px}
 .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
 .kpi{background:#ffffff12;border-radius:12px;padding:10px 12px}
-.kpi span{display:block;font-size:13px;color:#b9dccd}.kpi b{font-size:24px;color:#fff}
+.kpi span{display:block;font-size:13px;color:#b5cde6}.kpi b{font-size:24px;color:#fff}
 .kpi.plus b{color:var(--mint)}
 @media(min-width:600px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.status{font-size:13px;color:#b9dccd;margin-top:10px}
+.status{font-size:13px;color:#b5cde6;margin-top:10px}
 </style>
 <header class="top">
   <img class="car" src="car.png" alt="">
-  <div class="row"><h1><img src="icon-192.png" alt=""><span class="tm">Kniha auta</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
+  <div class="row"><h1><img src="icon-192.png" alt=""><span class="tm">Touran</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
   <div class="hero">
     <div class="big num" id="net">0 Kč</div>
     <div class="sub" id="netsub" hidden></div>
@@ -88,7 +90,7 @@ main{max-width:760px;margin:0 auto;padding:16px max(4vw,12px)}
 .it .t{flex:1}.it .t div:first-child{font-weight:600}.it .t div+div{font-size:13px;color:var(--mute)}
 .it .a{font-size:20px}.it .a.in{color:var(--grn)}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:var(--mint);color:var(--pet);margin-left:6px;font-weight:600}
-.pill.w{background:#ffe1d8;color:#9a2c16}
+.pill.w{background:#fde0e4;color:#9b1a2e}
 .empty{color:var(--mute);text-align:center;padding:24px 8px}
 .tabsum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
 .tabsum .num{font-size:30px}
@@ -108,7 +110,7 @@ nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-to
 nav.tabs button{background:none;border:0;min-height:60px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0}
 nav.tabs button svg{width:22px;height:22px}
 nav.tabs button[aria-current=true]{color:var(--cor);font-weight:600}
-.cam{position:fixed;right:calc(max(16px,calc(50% - 364px)) + 72px);bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--pet);color:#fff;padding:0;display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px #0003;z-index:6}
+.cam{position:fixed;right:calc(max(16px,calc(50% - 364px)) + 72px);bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:#2463a0;color:#fff;padding:0;display:none;align-items:center;justify-content:center;box-shadow:0 6px 18px #0003;z-index:6}
 .cam svg{width:28px;height:28px}.cam.on{display:flex}
 .fab{position:fixed;right:max(16px,calc(50% - 364px));bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--cor);color:#fff;font-size:32px;line-height:1;box-shadow:0 6px 18px #0004;z-index:6}
 .fab span{display:none}
@@ -139,7 +141,7 @@ nav.tabs .brand{display:none}
   nav.tabs .kbd{display:block;margin-top:auto;font-size:13px;color:var(--mute);padding:8px}
   .fab{width:auto;height:52px;border-radius:26px;padding:0 22px 0 18px;font-size:18px;font-weight:600;display:flex;align-items:center;gap:8px;right:40px;bottom:28px}
   .fab b{font-size:28px;font-weight:400;line-height:1}.fab span{display:inline}
-  .cam{right:auto;left:256px;bottom:28px;width:52px;height:52px}.cam svg{width:24px;height:24px}
+  .cam{right:228px;bottom:28px;width:52px;height:52px}.cam svg{width:24px;height:24px}
   .sheet{align-items:center}
   .panel{border-radius:20px;max-width:600px;max-height:86vh;padding:24px}
   .toast{bottom:100px}
@@ -176,9 +178,9 @@ nav.tabs .brand{display:none}
 .rc a{color:inherit}
 .zoom{position:fixed;inset:0;background:#000d;z-index:30;display:flex;align-items:center;justify-content:center;padding:12px}
 .zoom img{max-width:100%;max-height:100%;border-radius:8px}
-.calc{background:var(--pet);color:#eaf7f1;border-radius:14px;padding:12px 14px;margin:4px 0 12px}
+.calc{background:var(--pet);color:#eaf2fb;border-radius:14px;padding:12px 14px;margin:4px 0 12px}
 .calc .r{display:flex;justify-content:space-between;font-size:15px}.calc .tot{font-size:34px;color:#fff;margin-top:4px}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:#102224;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;display:none;max-width:90vw}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));background:#0f1f2d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:20;display:none;max-width:90vw}
 textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px}
 </style>
 <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
@@ -222,7 +224,7 @@ const cacheSave=()=>{try{localStorage.setItem('knihaAuta',JSON.stringify({entrie
 const localSave=()=>{try{localStorage.setItem('knihaAutaLocal',JSON.stringify(L))}catch(_){}};
 try{const c=JSON.parse(localStorage.getItem('knihaAuta')||'null');if(c){S.entries=c.entries||[];S.settings={...DEF,...(c.settings||{})};S.dead=c.dead||{}}}catch(_){}
 try{L={...L,...JSON.parse(localStorage.getItem('knihaAutaLocal')||'{}')};if(!L.clientId)L.clientId=DEFAULT_CLIENT_ID}catch(_){}
-const FILE='kniha-auta-data.json',API='https://www.googleapis.com',FOLDER='Kniha auta – účtenky';
+const FILE='kniha-auta-data.json',API='https://www.googleapis.com',FOLDER='Touran – účtenky';
 /* fotky účtenek čekající na nahrání: IndexedDB (klíč = id záznamu) */
 const idb=(()=>{let p;const db=()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('knihaAutaImg',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
   const tx=(m,f)=>db().then(d=>new Promise((ok,no)=>{const t=d.transaction('img',m);const r=f(t.objectStore('img'));t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)}));
@@ -349,7 +351,7 @@ function render(){
   $('net').textContent=kc(t.net);$('kCost').textContent=kc(t.cost);$('kFr').textContent=kc(t.friend);$('kTrip').textContent=kc(t.tripPaid);
   $('kPerKm').textContent=t.kmFuel>0?nf(t.fuel/t.kmFuel)+' Kč':'–';
   $('netsub').hidden=!(t.tripWait>0);$('netsub').textContent=t.tripWait>0?'+ čeká na proplacení '+kc(t.tripWait):'';
-  $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">Kniha auta</div>'+[['home','Přehled'],...Object.entries(TYPES).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
+  $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">Touran</div>'+[['home','Přehled'],...Object.entries(TYPES).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
   $('ttl').textContent=S.tab==='home'?'Přehled':TYPES[S.tab].n;
   const v=$('view');
   if(S.tab==='home'){
@@ -528,8 +530,8 @@ document.addEventListener('click',ev=>{
   const id=ev.target.id;
   if(ev.target.closest('#fab'))openForm(S.tab==='home'?'fuel':S.tab);
   else if(ev.target.closest('#cam'))$('camFile').click();
-  else if(id==='expJson')offer('kniha-auta-zaloha-'+today()+'.json',JSON.stringify({app:'kniha-auta',exported:today(),settings:S.settings,entries:S.entries,dead:S.dead},null,1));
-  else if(id==='expCsv')offer('kniha-auta-'+today()+'.csv',csv());
+  else if(id==='expJson')offer('touran-zaloha-'+today()+'.json',JSON.stringify({app:'kniha-auta',exported:today(),settings:S.settings,entries:S.entries,dead:S.dead},null,1));
+  else if(id==='expCsv')offer('touran-'+today()+'.csv',csv());
   else if(id==='impBtn')$('importFile').click();
   else if(id==='setBtn')settingsForm();
   else if(id==='connBtn')connForm();
