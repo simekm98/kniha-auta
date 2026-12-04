@@ -31,7 +31,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--cor);outline-offset
 <body>
 
 <style>
-.top{background:var(--pet);color:#eaf7f1;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px) 22px}
+.top{background:var(--pet);color:#eaf7f1;padding:calc(18px + env(safe-area-inset-top)) max(5vw,16px) 22px;position:relative;overflow:hidden;isolation:isolate}
+.top .car{position:absolute;z-index:-1;pointer-events:none;user-select:none;opacity:.2;width:min(64vw,400px);right:-4vw;top:calc(64px + env(safe-area-inset-top))}
 .top .row{display:flex;justify-content:space-between;align-items:center;gap:10px;max-width:760px;margin:0 auto}
 .top h1{font:700 28px/1.05 "Barlow Condensed",sans-serif;margin:0;letter-spacing:.01em;display:flex;align-items:center;gap:10px}
 .top h1 .tp{display:none}
@@ -50,6 +51,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--cor);outline-offset
 .status{font-size:13px;color:#b9dccd;margin-top:10px}
 </style>
 <header class="top">
+  <img class="car" src="car.png" alt="">
   <div class="row"><h1><img src="icon-192.png" alt=""><span class="tm">Kniha auta</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
   <div class="hero">
     <div class="big num" id="net">0 Kč</div>
@@ -118,6 +120,7 @@ nav.tabs .brand{display:none}
 @media(min-width:1000px){
   body{padding-bottom:0;padding-left:236px}
   .top{padding:26px 40px 26px}
+  .top .car{width:auto;height:250px;top:56px;right:max(60px,calc((100% - 1180px)/2 + 40px));opacity:.22}
   .top .row,.hero,main{max-width:1180px}
   .top h1 img{display:none}
   main{padding:24px 40px 96px}
