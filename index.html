@@ -203,7 +203,7 @@ const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clear
 const tripCalc=e=>{if(!num(e.km)&&num(e.amount))return{f:0,a:0,t:num(e.amount)};const km=num(e.km),f=km*num(e.cons)/100*num(e.price),a=km*num(e.rate);return{f,a,t:f+a}};
 const val=e=>e.type==='trip'?tripCalc(e).t:num(e.amount);
 /* ---------- local storage + Google Drive sync ---------- */
-const DEFAULT_CLIENT_ID=''; // volitelně sem vlož OAuth Client ID, ať ho nemusíš zadávat na každém zařízení
+const DEFAULT_CLIENT_ID='465293859984-2d9bbs1vod2d0n1u46pc4mjn3sqhlr8c.apps.googleusercontent.com'; // volitelně sem vlož OAuth Client ID, ať ho nemusíš zadávat na každém zařízení
 let L={clientId:DEFAULT_CLIENT_ID,geminiKey:'',geminiModel:'gemini-2.5-flash',token:'',tokenExp:0,fileId:'',lastSync:0};
 S.dead={};
 const cacheSave=()=>{try{localStorage.setItem('knihaAuta',JSON.stringify({entries:S.entries,settings:S.settings,dead:S.dead}))}catch(_){}};

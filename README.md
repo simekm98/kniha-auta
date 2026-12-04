@@ -28,6 +28,9 @@ Za minutu poběží na `https://simekm98.github.io/kniha-auta/`.
 
 ## 2. Google Disk (jednou, cca 5 minut)
 
+> Hotovo: projekt *Kniha auta* (organizace skautruda-data.skauting.cz, typ přístupu Internal)
+> a Client ID je vložené v `index.html`. Přihlašuje se skautským účtem. Návod níže je jen pro případ nového nastavení.
+
 1. Otevři <https://console.cloud.google.com/>, vytvoř projekt *Kniha auta*.
 2. **APIs & Services → Library** → zapni **Google Drive API**.
 3. **APIs & Services → OAuth consent screen** (Google Auth Platform):
