@@ -88,7 +88,7 @@ main{max-width:760px;margin:0 auto;padding:16px max(4vw,12px)}
 .it .d{width:46px;flex:none;text-align:center;font-size:13px;color:var(--mute);line-height:1.15}
 .it .d b{display:block;font:700 20px "Barlow Condensed",sans-serif;color:var(--ink)}
 .it .t{flex:1}.it .t div:first-child{font-weight:600}.it .t div+div{font-size:13px;color:var(--mute)}
-.it .a{font-size:20px}.it .a.in{color:var(--grn)}
+.it .a{font-size:20px;color:var(--cor)}.it .a.in{color:var(--grn)}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:var(--mint);color:var(--pet);margin-left:6px;font-weight:600}
 .pill.w{background:#fde0e4;color:#9b1a2e}
 .empty{color:var(--mute);text-align:center;padding:24px 8px}
@@ -338,7 +338,7 @@ function rowHTML(e){
   else{title=e.note||e.cat;sub=[e.note?e.cat:'',e.place].filter(Boolean).join(' · ')}
   const pill=(e.type==='trip'?(e.paid?'<span class="pill">proplaceno</span>':'<span class="pill w">čeká</span>'):'')+(e.rc?`<span class="pill${e.rc.drive?'':' w'}" title="${e.rc.drive?'Účtenka je na Google Disku':'Účtenka čeká na nahrání na Disk'}">účtenka</span>`:'');
   const inc=!TYPES[e.type].out;
-  return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>${esc(title)}${pill}</div><div>${esc(sub)}</div></div><div class="a num ${inc?'in':''}">${inc?'+':''}${esc(kc(val(e)))}</div></button>`;
+  return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>${esc(title)}${pill}</div><div>${esc(sub)}</div></div><div class="a num ${inc?'in':''}">${inc?'+':'−'}${esc(kc(val(e)))}</div></button>`;
 }
 function listHTML(list){
   if(!list.length)return '<div class="empty">Zatím tu nic není. Přidej první záznam tlačítkem +.</div>';
@@ -372,7 +372,7 @@ function render(){
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
     if(S.tab==='fuel')extra=`<p class="note">${nf(t.liters,1)} l${t.liters?' · průměr '+nf(t.fuel/t.liters)+' Kč/l':''}${t.kmFuel?' · ujeto '+nf(t.kmFuel,0)+' km · '+nf(t.liters/t.kmFuel*100,1)+' l/100 km (orientačně)':''}</p>`;
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
-    v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} ${S.year}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section></div>`;
+    v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} ${S.year}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${ty.out?'−':'+'}${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section></div>`;
   }
 }
 
