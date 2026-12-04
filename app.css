@@ -55,7 +55,7 @@ main{max-width:760px;margin:0 auto;padding:16px max(4vw,12px)}
 .it .d{width:46px;flex:none;text-align:center;font-size:13px;color:var(--mute);line-height:1.15}
 .it .d b{display:block;font:700 20px "Barlow Condensed",sans-serif;color:var(--ink)}
 .it .t{flex:1}.it .t div:first-child{font-weight:600}.it .t div+div{font-size:13px;color:var(--mute)}
-.it .a{font-size:20px;color:var(--cor)}.it .a.in{color:var(--grn)}
+.it .a{font-size:20px;color:var(--cor)}.it .a.in{color:var(--grn)}.it .a.buy{color:var(--mute)}
 .pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:9px;background:var(--mint);color:var(--pet);margin-left:6px;font-weight:600}
 .pill.w{background:#fde0e4;color:#9b1a2e}
 .empty{color:var(--mute);text-align:center;padding:24px 8px}

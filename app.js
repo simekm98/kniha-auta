@@ -28,7 +28,7 @@ document.body.insertAdjacentHTML('afterbegin',`<header class="top">
 
 const TYPES={
   fuel:{n:CAR.fuel.n,out:true},
-  run:{n:'Provoz',out:true,cats:['Pojištění','Servis a opravy','Pneumatiky','Dálniční známka','STK / emise','Mytí a údržba','Parkování a mýto','Jiné']},
+  run:{n:'Provoz',out:true,cats:['Pojištění','Servis a opravy','Pneumatiky','Dálniční známka','STK / emise','Mytí a údržba','Parkování a mýto','Pořízení auta','Jiné']},
   acc:{n:'Doplňky',out:true,cats:['Topení / Webasto','Výbava interiéru','Elektronika','Nosiče a boxy','Spaní v autě','Jiné']},
   friend:{n:'Spolujízda',out:false},
   trip:{n:'Služebky',out:false}
@@ -51,6 +51,7 @@ const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));r
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
+const BUY='Pořízení auta';const isBuy=e=>e.type==='run'&&e.cat===BUY; // pořizovací cena se nepočítá do nákladů
 const tripCalc=e=>{if(!num(e.km)&&num(e.amount))return{f:0,a:0,t:num(e.amount)};const km=num(e.km),f=km*num(e.cons)/100*num(e.price),a=km*num(e.rate);return{f,a,t:f+a}};
 const val=e=>e.type==='trip'?tripCalc(e).t:num(e.amount);
 /* ---------- local storage + Google Drive sync ---------- */
@@ -60,6 +61,8 @@ S.dead={};
 const cacheSave=()=>{try{localStorage.setItem(CAR.key,JSON.stringify({entries:S.entries,settings:S.settings,dead:S.dead}))}catch(_){}};
 const localSave=()=>{try{localStorage.setItem(CAR.key+'Local',JSON.stringify(L))}catch(_){}};
 try{const c=JSON.parse(localStorage.getItem(CAR.key)||'null');if(c){S.entries=c.entries||[];S.settings={...DEF,...(c.settings||{})};S.dead=c.dead||{}}}catch(_){}
+const migrateBuy=()=>{let n=0;for(const e of S.entries)if(e.type==='run'&&e.cat!==BUY&&/^\s*(koup[ěe]|n[áa]kup|po[řr][íi]zen[íi])\s+auta\s*$/i.test(e.note||'')){e.cat=BUY;e.upd=Date.now();n++}if(n)cacheSave();return n};
+migrateBuy();
 try{L={...L,...JSON.parse(localStorage.getItem(CAR.key+'Local')||'{}')};if(!L.clientId)L.clientId=DEFAULT_CLIENT_ID}catch(_){}
 const FILE=CAR.file,API='https://www.googleapis.com',FOLDER=CAR.name+' – účtenky';
 /* fotky účtenek čekající na nahrání: IndexedDB (klíč = id záznamu) */
@@ -92,7 +95,7 @@ function merge(r){
   for(const e of [...(r.entries||[]),...S.entries]){if(!e||!e.id||!TYPES[e.type])continue;const o=m.get(e.id);if(!o||(e.upd||0)>=(o.upd||0))m.set(e.id,e)}
   for(const[id,t]of Object.entries(dead)){const e=m.get(id);if(e&&(e.upd||0)<=t)m.delete(id)}
   const rs=r.settings||{};S.settings=(rs.upd||0)>(S.settings.upd||0)?{...DEF,...rs}:S.settings;
-  S.entries=[...m.values()];S.dead=dead;
+  S.entries=[...m.values()];S.dead=dead;migrateBuy();
 }
 function loadGis(){return new Promise((ok,no)=>{if(window.google?.accounts?.oauth2)return ok();const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=()=>no(new Error('Google přihlášení se nenačetlo'));document.head.appendChild(s)})}
 async function getToken(){
@@ -156,9 +159,10 @@ async function uploadReceipts(){
 /* ---------- views ---------- */
 function yearEntries(){return S.entries.filter(e=>(e.date||'').slice(0,4)===String(S.year))}
 function totals(list){
-  const t={fuel:0,run:0,acc:0,friend:0,tripPaid:0,tripWait:0,liters:0,kmFuel:0};
+  const t={fuel:0,run:0,acc:0,friend:0,tripPaid:0,tripWait:0,liters:0,kmFuel:0,buy:0};
   for(const e of list){
     if(e.type==='trip'){const v=tripCalc(e).t;e.paid?t.tripPaid+=v:t.tripWait+=v}
+    else if(isBuy(e))t.buy+=num(e.amount);
     else t[e.type]+=num(e.amount);
     if(e.type==='fuel')t.liters+=num(e.liters);
   }
@@ -175,7 +179,7 @@ function rowHTML(e){
   else{title=e.note||e.cat;sub=[e.note?e.cat:'',e.place].filter(Boolean).join(' · ')}
   const pill=(e.type==='trip'?(e.paid?'<span class="pill">proplaceno</span>':'<span class="pill w">čeká</span>'):'')+(e.rc?`<span class="pill${e.rc.drive?'':' w'}" title="${e.rc.drive?'Účtenka je na Google Disku':'Účtenka čeká na nahrání na Disk'}">účtenka</span>`:'');
   const inc=!TYPES[e.type].out;
-  return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>${esc(title)}${pill}</div><div>${esc(sub)}</div></div><div class="a num ${inc?'in':''}">${inc?'+':'−'}${esc(kc(val(e)))}</div></button>`;
+  return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>${esc(title)}${pill}</div><div>${esc(sub)}</div></div><div class="a num ${inc?'in':isBuy(e)?'buy':''}">${inc?'+':'−'}${esc(kc(val(e)))}</div></button>`;
 }
 function listHTML(list){
   if(!list.length)return '<div class="empty">Zatím tu nic není. Přidej první záznam tlačítkem +.</div>';
@@ -193,19 +197,20 @@ function render(){
   const v=$('view');
   if(S.tab==='home'){
     const m=Array.from({length:12},(_,i)=>({o:0,p:0}));
-    for(const e of L){const i=+(e.date||'').slice(5,7)-1;if(i<0||i>11)continue;TYPES[e.type].out?m[i].o+=val(e):(e.type!=='trip'||e.paid)&&(m[i].p+=val(e))}
+    for(const e of L){const i=+(e.date||'').slice(5,7)-1;if(i<0||i>11||isBuy(e))continue;TYPES[e.type].out?m[i].o+=val(e):(e.type!=='trip'||e.paid)&&(m[i].p+=val(e))}
     const mx=Math.max(1,...m.map(x=>x.o+x.p));
     const parts=[[CAR.fuel.n,t.fuel],['Provoz',t.run],['Doplňky',t.acc]];
     v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>spolujízda a proplacené cesty</span></div></section>
-    <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div></section>
+    <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div>${t.buy?`<div class="r"><span>Pořízení auta <span class="note">(nepočítá se do nákladů)</span></span><span class="num">${kc(t.buy)}</span></div>`:''}</section>
     </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section></div>
     <section class="card c-y"><h2>Synchronizace a záloha</h2>
       <p class="note" id="status">${esc(statusText)}</p><p class="note">Data jsou v zařízení a synchronizují se přes Google Disk mezi telefonem a PC. Funguje i offline – synchronizace proběhne, až budeš online.</p>
       <div class="btns"><button class="btn" id="syncBtn">Synchronizovat</button><button class="btn ghost" id="connBtn">Připojení</button><button class="btn ghost" id="expJson">Záloha (JSON)</button><button class="btn ghost" id="expCsv">Export do Excelu (CSV)</button><button class="btn ghost" id="impBtn">Obnovit ze zálohy</button><button class="btn ghost" id="setBtn">Sazby služebních cest</button></div>
       <div id="dumpBox"></div></section></div>`;
   }else{
-    const list=L.filter(e=>e.type===S.tab),ty=TYPES[S.tab];let sum=0;list.forEach(e=>sum+=val(e));
+    const list=L.filter(e=>e.type===S.tab),ty=TYPES[S.tab];let sum=0;list.forEach(e=>{if(!isBuy(e))sum+=val(e)});
     let extra='';
+    if(S.tab==='run'&&t.buy)extra=`<p class="note">Bez pořízení auta (${kc(t.buy)}), to se do nákladů nepočítá.</p>`;
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
     if(S.tab==='fuel')extra=`<p class="note">${nf(t.liters,1)} l${t.liters?' · průměr '+nf(t.fuel/t.liters)+' Kč/l':''}${t.kmFuel?' · ujeto '+nf(t.kmFuel,0)+' km · '+nf(t.liters/t.kmFuel*100,1)+' l/100 km (orientačně)':''}</p>`;
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
