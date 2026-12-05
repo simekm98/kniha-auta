@@ -31,7 +31,8 @@ const TYPES={
   run:{n:'Provoz',out:true,cats:['Pojištění','Servis a opravy','Pneumatiky','Dálniční známka','STK / emise','Mytí a údržba','Parkování a mýto','Pořízení auta','Jiné']},
   acc:{n:'Doplňky',out:true,cats:['Topení / Webasto','Výbava interiéru','Elektronika','Nosiče a boxy','Spaní v autě','Jiné']},
   friend:{n:'Spolujízda',out:false},
-  trip:{n:'Služebky',out:false}
+  trip:{n:'Služebky',out:false},
+  odo:{n:'Tachometr',out:false,hide:true}   // jen stav km, bez peněz a bez vlastní záložky
 };
 const ICONS={
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -50,7 +51,7 @@ const nf=(n,d=2)=>(+n||0).toLocaleString('cs-CZ',{maximumFractionDigits:d});
 const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isFinite(x)?x:0};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)};
+const toast=(t,ms=2600)=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
 const BUY='Pořízení auta';const isBuy=e=>e.type==='run'&&e.cat===BUY; // pořizovací cena se nepočítá do nákladů
 const tripCalc=e=>{if(!num(e.km)&&num(e.amount))return{f:0,a:0,t:num(e.amount)};const km=num(e.km),f=km*num(e.cons)/100*num(e.price),a=km*num(e.rate);return{f,a,t:f+a}};
 const val=e=>e.type==='trip'?tripCalc(e).t:num(e.amount);
@@ -161,19 +162,22 @@ function yearEntries(){return S.entries.filter(e=>(e.date||'').slice(0,4)===Stri
 function totals(list){
   const t={fuel:0,run:0,acc:0,friend:0,tripPaid:0,tripWait:0,liters:0,kmFuel:0,buy:0};
   for(const e of list){
+    if(e.type==='odo')continue;
     if(e.type==='trip'){const v=tripCalc(e).t;e.paid?t.tripPaid+=v:t.tripWait+=v}
     else if(isBuy(e))t.buy+=num(e.amount);
     else t[e.type]+=num(e.amount);
     if(e.type==='fuel')t.liters+=num(e.liters);
   }
-  const odo=list.filter(e=>e.type==='fuel'&&num(e.odo)>0).map(e=>num(e.odo));
+  const odo=list.filter(e=>(e.type==='fuel'||e.type==='odo')&&num(e.odo)>0).map(e=>num(e.odo));
   t.kmFuel=odo.length>1?Math.max(...odo)-Math.min(...odo):0;
   t.cost=t.fuel+t.run+t.acc;t.net=t.cost-t.friend-t.tripPaid;return t;
 }
+function lastOdo(){return S.entries.filter(e=>num(e.odo)>0&&(e.type==='fuel'||e.type==='odo')).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||num(b.odo)-num(a.odo))[0]}
 function rowHTML(e){
   const d=new Date(e.date+'T12:00:00'),dd=isNaN(d)?'':d.getDate(),mm=isNaN(d)?'':d.toLocaleDateString('cs-CZ',{month:'short'});
   let title='',sub='';
   if(e.type==='fuel'){title=num(e.liters)?nf(e.liters)+' l '+CAR.fuel.gen:'Tankování';const pl=num(e.liters)?num(e.amount)/num(e.liters):0;sub=[pl?nf(pl)+' Kč/l':'',num(e.odo)?nf(e.odo,0)+' km':'',e.place,e.note].filter(Boolean).join(' · ')}
+  else if(e.type==='odo')return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>Stav tachometru</div><div>${esc(e.note||'')}</div></div><div class="a num km">${esc(nf(e.odo,0))} km</div></button>`;
   else if(e.type==='friend'){title=e.who||'Spolujízda';sub=e.note||''}
   else if(e.type==='trip'){const c=tripCalc(e);title=(e.note||'Služební cesta');sub=num(e.km)?nf(e.km,0)+' km · '+CAR.fuel.n.toLowerCase()+' '+kc(c.f)+' · amortizace '+kc(c.a):'celková náhrada'}
   else{title=e.note||e.cat;sub=[e.note?e.cat:'',e.place].filter(Boolean).join(' · ')}
@@ -192,7 +196,8 @@ function render(){
   $('net').textContent=kc(t.net);$('kCost').textContent=kc(t.cost);$('kFr').textContent=kc(t.friend);$('kTrip').textContent=kc(t.tripPaid);
   $('kPerKm').textContent=t.kmFuel>0?nf(t.fuel/t.kmFuel)+' Kč':'–';
   $('netsub').hidden=!(t.tripWait>0);$('netsub').textContent=t.tripWait>0?'+ čeká na proplacení '+kc(t.tripWait):'';
-  $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">'+esc(CAR.name)+'</div>'+[['home','Přehled'],...Object.entries(TYPES).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
+  $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">'+esc(CAR.name)+'</div>'+[['home','Přehled'],...Object.entries(TYPES).filter(([,v])=>!v.hide).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
+  if(TYPES[S.tab]?.hide)S.tab='home';
   $('ttl').textContent=S.tab==='home'?'Přehled':TYPES[S.tab].n;
   const v=$('view');
   if(S.tab==='home'){
@@ -200,8 +205,8 @@ function render(){
     for(const e of L){const i=+(e.date||'').slice(5,7)-1;if(i<0||i>11||isBuy(e))continue;TYPES[e.type].out?m[i].o+=val(e):(e.type!=='trip'||e.paid)&&(m[i].p+=val(e))}
     const mx=Math.max(1,...m.map(x=>x.o+x.p));
     const parts=[[CAR.fuel.n,t.fuel],['Provoz',t.run],['Doplňky',t.acc]];
-    v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>spolujízda a proplacené cesty</span></div></section>
-    <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div>${t.buy?`<div class="r"><span>Pořízení auta <span class="note">(nepočítá se do nákladů)</span></span><span class="num">${kc(t.buy)}</span></div>`:''}</section>
+    v.innerHTML=`<div class="dash"><div class="col"><section class="card odo-c"><h2>Tachometr</h2><div class="odo-r"><div><div class="big2 num">${lastOdo()?nf(lastOdo().odo,0)+' km':'–'}</div><div class="note">${lastOdo()?'zapsáno '+new Date(lastOdo().date+'T12:00:00').toLocaleDateString('cs-CZ'):'Zatím žádný stav km'}</div></div><button class="btn" id="odoBtn">Zapsat stav km</button></div></section><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>spolujízda a proplacené cesty</span></div></section>
+    <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Najeto ${S.year} <span class="note">(z tachometru)</span></span><span class="num">${t.kmFuel?nf(t.kmFuel,0)+' km':'–'}</span></div><div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div>${t.buy?`<div class="r"><span>Pořízení auta <span class="note">(nepočítá se do nákladů)</span></span><span class="num">${kc(t.buy)}</span></div>`:''}</section>
     </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section></div>
     <section class="card c-y"><h2>Synchronizace a záloha</h2>
       <p class="note" id="status">${esc(statusText)}</p><p class="note">Data jsou v zařízení a synchronizují se přes Google Disk mezi telefonem a PC. Funguje i offline – synchronizace proběhne, až budeš online.</p>
@@ -227,7 +232,8 @@ function openForm(type,e){
   const friends=[...new Set(S.entries.filter(x=>x.type==='friend'&&x.who).map(x=>x.who))];
   const F=(k,l,t='text',x='')=>`<label class="f"><span>${l}</span><input name="${k}" type="${t}" ${t==='number'?'inputmode="decimal" step="any"':''} value="${esc(e[k]??'')}" ${x}></label>`;
   let body='';
-  if(e.type==='fuel')body=`<div class="g2">${F('amount','Zaplaceno (Kč)','number','required')}${F('liters','Litrů','number')}</div><div class="g2">${F('date','Datum','date')}${F('odo','Tachometr (km)','number')}</div>${F('place','Místo / pumpa')}${F('note','Poznámka')}`;
+  if(e.type==='odo'){const lo=lastOdo();body=`<div class="g2">${F('odo','Stav tachometru (km)','number','required')}${F('date','Datum','date')}</div>${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}).</p>`:''}${F('note','Poznámka')}`}
+  else if(e.type==='fuel')body=`<div class="g2">${F('amount','Zaplaceno (Kč)','number','required')}${F('liters','Litrů','number')}</div><div class="g2">${F('date','Datum','date')}${F('odo','Tachometr (km)','number')}</div>${F('place','Místo / pumpa')}${F('note','Poznámka')}`;
   else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${F('date','Datum','date')}${F('note','Za co (např. cesta do Brna)')}`;
   else if(e.type==='trip')body=`${F('note','Kam / účel cesty')}<div class="g2">${F('date','Datum','date')}${F('km','Km tam i zpět','number','required')}</div><div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}<label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label><div class="calc" id="calc"></div>`;
   else body=`<label class="f"><span>Kategorie</span><select name="cat">${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Co to bylo')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${F('date','Datum','date')}</div>${F('place','Místo / obchod')}`;
@@ -263,7 +269,8 @@ function openForm(type,e){
     if(!out.date)out.date=today();
     if(RC_TYPES.includes(out.type)&&formImg){out.rc={pending:true};try{await idb.put(out.id,formImg)}catch(_){delete out.rc;toast('Fotku účtenky se nepodařilo uložit')}}
     else if(formRcDrop||!RC_TYPES.includes(out.type)){delete out.rc;idb.del(out.id).catch(()=>{})}
-    close();S.year=+out.date.slice(0,4);S.tab=out.type;
+    if(out.type==='odo'&&!(out.odo>0)){toast('Zadej stav tachometru');return}
+    close();S.year=+out.date.slice(0,4);S.tab=TYPES[out.type].hide?'home':out.type;
     try{await persist(out);toast(out.rc?.pending&&!hasToken()?'Uloženo · účtenka se nahraje na Disk po synchronizaci':'Uloženo')}catch(err){toast('Uložení selhalo: '+(err.code||'chyba'))}
   };
 }
@@ -271,7 +278,7 @@ function close(){$('sheet').classList.remove('on');formImg=null;formRcDrop=false
 
 /* ---------- receipt scan ---------- */
 let canScan=false,scanning=false;
-function initScan(){canScan=!!L.geminiKey}
+function initScan(){canScan=true} // Gemini, když je klíč; jinak čtení přímo v telefonu (Tesseract)
 function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error('obrázek nejde zpracovat')),'image/jpeg',.82)};
@@ -297,9 +304,62 @@ async function askGemini(prompt,blob){
   const j=await r.json();const t=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'';
   const m=t.match(/\{[\s\S]*\}/);if(!m)throw Object.assign(new Error('no json'),{code:'invalid_json'});return JSON.parse(m[0]);
 }
+/* čtení účtenky v zařízení: Tesseract.js (stáhne se jednou, pak je v mezipaměti prohlížeče) */
+let ocrWorker=null;
+function ocr(blob){
+  if(!ocrWorker)ocrWorker=(async()=>{
+    if(!window.Tesseract)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>no(Object.assign(new Error('ocr load'),{code:'ocr_load'}));document.head.appendChild(sc)});
+    return Tesseract.createWorker('ces');
+  })().catch(err=>{ocrWorker=null;throw err});
+  return ocrWorker.then(w=>w.recognize(blob)).then(r=>r.data.text||'');
+}
+const plain=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const RULES=[
+  ['run','Pneumatiky',/pneu|pneumatik|zimni gum|letni gum|prezu[ct]|vyvazen|\bdisky?\b|\bkola\b/],
+  ['run','Dálniční známka',/dalnicni|edalnice|e-dalnice|znamk|vignet/],
+  ['run','STK / emise',/\bstk\b|emis|technick[ae] kontrol|stanice technick/],
+  ['run','Parkování a mýto',/parkov|parking|parkhaus|\bmyto\b|toll|garaz/],
+  ['run','Pojištění',/pojist|kooperativa|allianz|generali|\bcpp\b|uniqa|direct pojis|csob poj/],
+  ['run','Mytí a údržba',/myti|mycka|car ?wash|\bwash|vysav|kosmetik|ostrikov|nemrznouc|lest(e|i)nk|\bvosk|cistic|cisteni|\blak\b|lakov/],
+  ['acc','Topení / Webasto',/webasto|eberspacher|topeni|nezavisl/],
+  ['acc','Nosiče a boxy',/nosic|stresn|stresni box|\bbox\b|thule|pricnik|tazne/],
+  ['acc','Spaní v autě',/matrac|spaci|zaclon|polstar|\bdeka\b/],
+  ['acc','Výbava interiéru',/koberc|potah|organizer|hasic|lekarn|vest[ay]|trojuheln|rohoz|lopat|skrab|tazne lano|startovac/],
+  ['acc','Elektronika',/nabijec|\busb\b|kabel|drzak (telef|mobil)|kamera|navigac|autoradi|led (svet|zarov|pas)|zarovk|invertor|menic/],
+  ['run','Servis a opravy',/servis|oprav|\bolej|filtr|brzd|desti[cč]k|autodil|auto kelly|autokelly|stahlgruber|inter ?cars|baterie|akumul|sterac|svickov|rozvod|nahradni dil|prace mechanik|diagnost/],
+];
+const FUEL_W=/nafta|diesel|natural ?9|benzin\b|\bba ?9[58]\b|\bn ?95\b|\blpg\b|\bcng\b|verva|efecta|maxx ?motion|v-?power|evo ?diesel|motorova naf/;
+const BRANDS=[['Shell',/shell/],['OMV',/\bomv\b/],['MOL',/\bmol\b/],['Benzina Orlen',/benzina|orlen/],['EuroOil',/euro ?oil/],['Robin Oil',/robin ?oil/],['Tank ONO',/tank ?ono|\bono\b/],['Globus',/globus/],['Makro',/makro/],['Tesco',/tesco/],['Kaufland',/kaufland/],['Lukoil',/lukoil/],['Prim',/\bprim\b/],['Total',/totalenergies|\btotal\b/],['Agip',/agip|\beni\b/],['Avia',/\bavia\b/]];
+function parseReceipt(raw){
+  const lines=String(raw).split(/\r?\n/).map(x=>x.trim()).filter(Boolean),pl=lines.map(plain),all=pl.join('\n');
+  const money=t=>[...t.matchAll(/(\d{1,3}(?:[ .]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?![\d%])/g)].map(m=>+(m[1].replace(/[ .]/g,'')+'.'+m[2])).filter(x=>x>0&&x<500000);
+  // částka: řádky „celkem / k úhradě / zaplaceno…“, jinak největší částka
+  let amount=0;
+  pl.forEach((t,i)=>{if(/celkem|celk\.|k uhrad|uhrad|zaplac|suma|total|soucet|platb|karta|kartou|hotov|placeno|k placeni/.test(t)&&!/bez dph|zaklad|dph \d|sazba/.test(t)){
+    const v=money(t).concat(money(pl[i+1]||''));if(v.length)amount=Math.max(amount,...v)}});
+  if(!amount){const v=money(all);if(v.length)amount=Math.max(...v)}
+  // datum
+  let date='';const now=Date.now();
+  for(const m of all.matchAll(/(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(20\d{2}|\d{2})(?!\d)/g)){
+    let [_,d,mo,y]=m;y=y.length===2?'20'+y:y;d=+d;mo=+mo;
+    if(d<1||d>31||mo<1||mo>12)continue;const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const ts=Date.parse(iso);
+    if(ts&&ts<=now+864e5&&ts>now-3*365*864e5){date=iso;break}}
+  // litry
+  let liters=0;const lm=all.match(/(\d{1,3}[,.]\d{1,3})\s?(?:l|ltr|litr\w*)\b/);if(lm)liters=num(lm[1]);
+  if(!liters){const xm=all.match(/(\d{1,3}[,.]\d{2,3})\s?(?:[l1i|]\b|ltr)?\s?[x×*]\s?(\d{2}[,.]\d{1,2})/);if(xm&&num(xm[2])>=20&&num(xm[2])<=70)liters=num(xm[1])}
+  if(liters>150)liters=0;
+  const brand=BRANDS.find(([,r])=>r.test(all));
+  const place=brand?brand[0]:(lines.find(x=>/[a-zá-ž]{3}/i.test(x)&&!/\b(i[cč]o?|di[cč]|doklad|[uú][cč]tenk|faktur|tel|www)\b/i.test(x))||'').replace(/[^\p{L}\d .,&\-]/gu,'').trim().slice(0,40);
+  const isFuel=FUEL_W.test(all)||(brand&&liters>0&&/\b(cs|cerpaci)\b|shell|omv|\bmol\b|benzina|orlen|euro ?oil|robin|ono|lukoil|prim|total|agip|avia/.test(brand[0].toLowerCase()+' '+all));
+  if(isFuel&&(liters||FUEL_W.test(all)))return{type:'fuel',amount,date,liters,place,note:''};
+  for(const [type,cat,re] of RULES){let i=pl.findIndex(t=>re.test(t)&&money(t).length);if(i<0)i=pl.findIndex(t=>re.test(t));if(i>=0)return{type,cat,amount,date,place,note:lines[i].replace(/[^\p{L}\d .,\-/]/gu,'').replace(/\s*\d{1,3}(?:[ .]\d{3})*[,.]\d{2}.*$/,'').trim().slice(0,40)}}
+  return{type:'run',cat:'Jiné',amount,date,place,note:''};
+}
 async function scan(blob,inForm){
-  if(!canScan||scanning)return;scanning=true;toast('Čtu účtenku…');
-  const prompt=`Na fotce je účtenka (nejspíš česká) za něco k osobnímu autu (${CAR.model}, ${CAR.fuel.word}).
+  if(!canScan||scanning)return;scanning=true;
+  let r=null,err=null;
+  if(L.geminiKey){toast('Čtu účtenku…',30000);
+    const prompt=`Na fotce je účtenka (nejspíš česká) za něco k osobnímu autu (${CAR.model}, ${CAR.fuel.word}).
 Rozhodni sekci:
 - "fuel" = tankování ${CAR.fuel.gen} / PHM,
 - "run" = provoz auta, kategorie přesně jedna z: ${TYPES.run.cats.join(', ')},
@@ -307,18 +367,24 @@ Rozhodni sekci:
 Odpověz POUZE jedním JSON objektem:
 {"type":"fuel|run|acc","cat":"kategorie nebo null u fuel","amount":celková zaplacená částka v Kč jako číslo,"date":"YYYY-MM-DD","place":"obchod/čerpací stanice a město","liters":litry jako číslo nebo null,"note":"krátký popis co se koupilo, česky, max 6 slov"}
 Když údaj nejde přečíst, dej null. Datum na českých účtenkách bývá DD.MM.RRRR.`;
+    try{r=await askGemini(prompt,blob)}catch(e){err=e}}
+  if(!r){toast(window.Tesseract?'Čtu účtenku…':'Čtu účtenku… (poprvé stahuji čtečku, chvíli to trvá)',60000);
+    try{r=parseReceipt(await ocr(blob));err=null}catch(e){err=err||e}}
   try{
-    const r=await askGemini(prompt,blob);
-    const type=TYPES[r?.type]&&r.type!=='friend'&&r.type!=='trip'?r.type:'run';
+    if(!r)throw err||new Error('x');
+    const type=RC_TYPES.includes(r?.type)?r.type:'run';
     const cats=TYPES[type].cats;
-    const e={type,scanned:true,date:/^\d{4}-\d{2}-\d{2}$/.test(r?.date||'')?r.date:today(),
-      amount:num(r?.amount)||'',liters:num(r?.liters)||'',place:String(r?.place||'').slice(0,80),note:String(r?.note||'').slice(0,80),
+    if(!$('sheet').classList.contains('on')&&inForm)return; // formulář mezitím zavřen
+    const keep=inForm?Object.fromEntries(new FormData($('frm'))):{};
+    const e={type,scanned:true,date:/^\d{4}-\d{2}-\d{2}$/.test(r?.date||'')?r.date:(keep.date||today()),
+      amount:num(r?.amount)||num(keep.amount)||'',liters:num(r?.liters)||'',place:String(r?.place||keep.place||'').slice(0,80),note:String(r?.note||keep.note||'').slice(0,80),odo:keep.odo||'',
       cat:cats?(cats.includes(r?.cat)?r.cat:cats[cats.length-1]):undefined};
     close();openForm(type,e);formImg=blob;$('rc')?.redraw();
+    toast(`Účtenka → ${TYPES[type].n}${e.cat?' · '+e.cat:''}${e.amount?' · '+kc(e.amount):''}. Zkontroluj a ulož.`,4500);
   }catch(err){
     if(!inForm){close();openForm(RC_TYPES.includes(S.tab)?S.tab:'fuel');formImg=blob;$('rc')?.redraw()}
-    const m={bad_key:'Gemini klíč nefunguje – zkontroluj ho v Připojení.',rate_limited:'Moc požadavků – zkus to za chvíli.',invalid_json:'Účtenku se nepodařilo přečíst – zkus ostřejší fotku.'};
-    toast(m[err?.code]||(navigator.onLine?'Účtenku se nepodařilo přečíst.':'Bez internetu účtenku nepřečtu.'));
+    const m={bad_key:'Gemini klíč nefunguje – zkontroluj ho v Připojení.',rate_limited:'Moc požadavků – zkus to za chvíli.',invalid_json:'Účtenku se nepodařilo přečíst – zkus ostřejší fotku.',ocr_load:'Čtečku účtenek se nepodařilo stáhnout – jsi online?'};
+    toast(m[err?.code]||(navigator.onLine?'Účtenku se nepodařilo přečíst – vyplň údaje ručně.':'Bez internetu účtenku nepřečtu.'),4000);
   }finally{scanning=false}
 }
 
@@ -378,6 +444,7 @@ document.addEventListener('click',ev=>{
   else if(id==='setBtn')settingsForm();
   else if(id==='connBtn')connForm();
   else if(id==='syncBtn')sync(true);
+  else if(id==='odoBtn')openForm('odo');
   else if(ev.target===$('sheet'))close();
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){close();return}
