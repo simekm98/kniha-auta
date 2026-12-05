@@ -232,11 +232,13 @@ function openForm(type,e){
   const friends=[...new Set(S.entries.filter(x=>x.type==='friend'&&x.who).map(x=>x.who))];
   const F=(k,l,t='text',x='')=>`<label class="f"><span>${l}</span><input name="${k}" type="${t}" ${t==='number'?'inputmode="decimal" step="any"':''} value="${esc(e[k]??'')}" ${x}></label>`;
   let body='';
-  if(e.type==='odo'){const lo=lastOdo();body=`<div class="g2">${F('odo','Stav tachometru (km)','number','required')}${F('date','Datum','date')}</div>${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}).</p>`:''}${F('note','Poznámka')}`}
-  else if(e.type==='fuel')body=`<div class="g2">${F('amount','Zaplaceno (Kč)','number','required')}${F('liters','Litrů','number')}</div><div class="g2">${F('date','Datum','date')}${F('odo','Tachometr (km)','number')}</div>${F('place','Místo / pumpa')}${F('note','Poznámka')}`;
-  else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${F('date','Datum','date')}${F('note','Za co (např. cesta do Brna)')}`;
-  else if(e.type==='trip')body=`${F('note','Kam / účel cesty')}<div class="g2">${F('date','Datum','date')}${F('km','Km tam i zpět','number','required')}</div><div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}<label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label><div class="calc" id="calc"></div>`;
-  else body=`<label class="f"><span>Kategorie</span><select name="cat">${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Co to bylo')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${F('date','Datum','date')}</div>${F('place','Místo / obchod')}`;
+  const more=(x,lab)=>`<details class="more"><summary>${lab}</summary>${x}</details>`;
+  const D=F('date','Datum','date');
+  if(e.type==='odo'){const lo=lastOdo();body=`${F('odo','Stav tachometru (km)','number','required')}${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}).</p>`:''}${more(D+F('note','Poznámka'),'Datum a poznámka')}`}
+  else if(e.type==='fuel')body=`${F('amount','Částka (Kč)','number','required')}${more(`<div class="g2">${F('liters','Litrů','number')}${F('odo','Tachometr (km)','number')}</div><div class="g2">${D}${F('place','Pumpa')}</div>${F('note','Poznámka')}`,'Další údaje – litry, km, datum')}`;
+  else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${more(D+F('note','Za co'),'Datum a poznámka')}`;
+  else if(e.type==='trip')body=`<div class="g2">${F('note','Kam')}${F('km','Km celkem','number','required')}</div><label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label><div class="calc" id="calc"></div>${more(`${D}<div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}`,'Datum a sazby')}`;
+  else body=`<label class="f"><span>Kategorie</span><select name="cat">${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}${F('amount','Částka (Kč)','number','required')}${more(`<div class="g2">${D}${F('place','Obchod')}</div>`,'Další údaje – datum, obchod')}`;
   p.innerHTML=`<h3>${isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew?`<div class="types">${Object.entries(TYPES).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
   $('sheet').classList.add('on');
   const frm=$('frm');
@@ -248,11 +250,11 @@ function openForm(type,e){
   const rcDraw=async()=>{if(!rcBox)return;
     if(formUrl){URL.revokeObjectURL(formUrl);formUrl=''}
     let img=formImg;if(!img&&!formRcDrop&&e.rc&&!e.rc.drive)img=await idb.get(e.id).catch(()=>null);
-    const btns=`<div class="rb"><button type="button" class="btn ghost" data-ph="cam">📷 Vyfotit</button><button type="button" class="btn ghost" data-ph="gal">Z galerie</button></div>`;
+    const btns=`<div class="rb"><button type="button" class="btn ghost" data-ph="cam">📷 Vyfotit účtenku</button><button type="button" class="btn ghost" data-ph="gal">🖼 Z galerie</button></div>`;
     if(img){formUrl=URL.createObjectURL(img);rcBox.innerHTML=`<img src="${formUrl}" alt="Účtenka" id="rcImg"><div class="t">Účtenka přiložena<small>${hasToken()||!L.clientId?'Nahraje se na Google Disk při synchronizaci.':'Nahraje se na Google Disk, až synchronizuješ.'}</small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>`}
     else if(e.rc?.drive&&!formRcDrop)rcBox.innerHTML=`<div class="t">Účtenka je na Google Disku<small><a href="https://drive.google.com/file/d/${esc(e.rc.drive)}/view" target="_blank" rel="noopener">Otevřít účtenku</a></small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>${btns}`;
     else if(e.rc&&!formRcDrop)rcBox.innerHTML=`<div class="t">Účtenka čeká na nahrání<small>Fotka je v jiném zařízení – nahraje se, až tam synchronizuješ.</small></div>`;
-    else rcBox.innerHTML=`<div class="t">Účtenka<small>Fotka se zálohuje na Google Disk${canScan&&isNew?' a údaje se vyplní samy':''}.</small></div>${btns}`;
+    else rcBox.innerHTML=btns;
   };
   if(rcBox){rcBox.onclick=ev=>{const b=ev.target.closest('[data-ph]');
       if(ev.target.id==='rcImg'){const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${formUrl}" alt="">`;z.onclick=()=>z.remove();document.body.appendChild(z);return}
@@ -274,6 +276,10 @@ function openForm(type,e){
     try{await persist(out);toast(out.rc?.pending&&!hasToken()?'Uloženo · účtenka se nahraje na Disk po synchronizaci':'Uloženo')}catch(err){toast('Uložení selhalo: '+(err.code||'chyba'))}
   };
 }
+function camMenu(){const p=$('panel');
+  p.innerHTML=`<h3>Účtenka</h3><p class="note">Údaje se z účtenky vyplní samy.</p><div class="pick"><button class="btn" data-pk="camFile">📷 Vyfotit</button><button class="btn ghost" data-pk="galFile">🖼 Vybrat z galerie</button><button class="btn ghost" data-close>Zrušit</button></div>`;
+  $('sheet').classList.add('on');p.querySelector('[data-close]').onclick=close;
+  p.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{close();$(b.dataset.pk).click()})}
 function close(){$('sheet').classList.remove('on');formImg=null;formRcDrop=false;if(formUrl){URL.revokeObjectURL(formUrl);formUrl=''}}
 
 /* ---------- receipt scan ---------- */
@@ -437,7 +443,7 @@ document.addEventListener('click',ev=>{
   const it=ev.target.closest('.it');if(it){const e=S.entries.find(x=>x.id===it.dataset.id);if(e)openForm(e.type,e);return}
   const id=ev.target.id;
   if(ev.target.closest('#fab'))openForm(S.tab==='home'?'fuel':S.tab);
-  else if(ev.target.closest('#cam'))$('camFile').click();
+  else if(ev.target.closest('#cam'))camMenu();
   else if(id==='expJson')offer(CAR.slug+'-zaloha-'+today()+'.json',JSON.stringify({app:'kniha-auta',exported:today(),settings:S.settings,entries:S.entries,dead:S.dead},null,1));
   else if(id==='expCsv')offer(CAR.slug+'-'+today()+'.csv',csv());
   else if(id==='impBtn')$('importFile').click();

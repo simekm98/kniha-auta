@@ -145,3 +145,11 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .odo-r{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .odo-r .big2{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:32px;line-height:1.1}
 .it .a.km{color:var(--mute)}
+/* jednodušší formulář */
+.more{margin:4px 0 10px;border-top:1px solid var(--line);padding-top:8px}
+.more summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0;list-style:none}
+.more summary::before{content:'+ '}.more[open] summary::before{content:'− '}
+.more summary::-webkit-details-marker{display:none}
+.more[open] summary{margin-bottom:8px}
+.rc:not(:has(img,.t)){border:0;padding:0}
+.pick{display:grid;gap:10px}.pick .btn{min-height:52px;font-size:17px;justify-content:center}
