@@ -246,10 +246,10 @@ function openForm(type,e,lock){
   const D=F('date','Datum','date','required');
   if(e.type==='doc')body=`<label class="f"><span>Druh dokumentu</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber druh…</option>${TYPES.doc.cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label><div class="g2">${F('note','Název (nepovinné)')}${D}</div>`;
   else if(e.type==='odo'){const lo=lastOdo();body=`<div class="g2">${F('odo','Stav tachometru (km)','number','required')}${D}</div>${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}) · <button type="button" class="lnk" id="odoEdit">upravit</button></p>`:''}${more(F('note','Poznámka'),'Poznámka')}`}
-  else if(e.type==='fuel')body=`<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${more(`<div class="g2">${F('liters','Litrů','number')}${F('odo','Tachometr (km)','number')}</div>${F('place','Pumpa')}${F('note','Poznámka')}`,'Další údaje – litry, km, pumpa')}`;
+  else if(e.type==='fuel')body=`<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${e.place?F('place','Pumpa'):''}${more(`<div class="g2">${F('liters','Litrů','number')}${F('odo','Tachometr (km)','number')}</div>${e.place?'':F('place','Pumpa')}${F('note','Poznámka')}`,e.place?'Další údaje – litry, km':'Další údaje – litry, km, pumpa')}`;
   else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${D}${more(F('note','Za co'),'Poznámka')}`;
   else if(e.type==='trip')body=`<div class="g2">${F('note','Kam')}${F('km','Km celkem','number','required')}</div><div class="g2">${D}<label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label></div><div class="calc" id="calc"></div>${more(`<div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}`,'Sazby')}`;
-  else body=`<label class="f"><span>Kategorie</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber kategorii…</option>${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${more(F('place','Obchod'),'Obchod')}`;
+  else body=`<label class="f"><span>Kategorie</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber kategorii…</option>${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${e.place?F('place','Místo / obchod'):more(F('place','Obchod'),'Obchod')}`;
   p.innerHTML=`<h3>${e.type==='doc'?(isNew?'Nový dokument':'Dokument'):isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||e.scanned)?`<div class="types">${Object.entries(TYPES).filter(([,v])=>v.form!==false).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm" data-type="${e.type}">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
   $('sheet').classList.add('on');
   const frm=$('frm');
@@ -360,18 +360,23 @@ function parseReceipt(raw){
   pl.forEach((t,i)=>{if(/celkem|celk\.|k uhrad|uhrad|zaplac|suma|total|soucet|platb|karta|kartou|hotov|placeno|k placeni/.test(t)&&!/bez dph|zaklad|dph \d|sazba/.test(t)){
     const v=money(t).concat(money(pl[i+1]||''));if(v.length)amount=Math.max(amount,...v)}});
   if(!amount){const v=money(all);if(v.length)amount=Math.max(...v)}
-  // datum
-  let date='';const now=Date.now();
-  for(const m of all.matchAll(/(\d{1,2})\s?[.\/-]\s?(\d{1,2})\s?[.\/-]\s?(20\d{2}|\d{2})(?!\d)/g)){
-    let [_,d,mo,y]=m;y=y.length===2?'20'+y:y;d=+d;mo=+mo;
-    if(d<1||d>31||mo<1||mo>12)continue;const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const ts=Date.parse(iso);
-    if(ts&&ts<=now+864e5&&ts>now-3*365*864e5){date=iso;break}}
+  // datum – přednost mají řádky „datum / dne / vystaveno…“
+  let date='';const now=Date.now(),cand=[];
+  const okDate=(y,mo,d)=>{y=+y;mo=+mo;d=+d;if(y<100)y+=2000;if(d<1||d>31||mo<1||mo>12)return'';const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const ts=Date.parse(iso);return ts&&ts<=now+864e5&&ts>now-3*365*864e5?iso:''};
+  pl.forEach((t,i)=>{const pri=/datum|dne|vystav|uskut|prodej|cas|zdan/.test(t)?1:0;
+    const u=t.replace(/(?<=\d)[o](?=\d)/g,'0');
+    for(const m of u.matchAll(/(?<!\d)(\d{1,2})\s{0,2}[.,\/-]\s{0,2}(\d{1,2})\s{0,2}[.,\/-]\s{0,2}(20\d{2}|\d{2}(?!\d))/g)){const iso=okDate(m[3],m[2],m[1]);if(iso)cand.push({iso,pri,i})}
+    for(const m of u.matchAll(/(20\d{2})-(\d{1,2})-(\d{1,2})(?!\d)/g)){const iso=okDate(m[1],m[2],m[3]);if(iso)cand.push({iso,pri,i})}});
+  if(cand.length)date=cand.sort((a,b)=>b.pri-a.pri||a.i-b.i)[0].iso;
   // litry
   let liters=0;const lm=all.match(/(\d{1,3}[,.]\d{1,3})\s?(?:l|ltr|litr\w*)\b/);if(lm)liters=num(lm[1]);
   if(!liters){const xm=all.match(/(\d{1,3}[,.]\d{2,3})\s?(?:[l1i|]\b|ltr)?\s?[x×*]\s?(\d{2}[,.]\d{1,2})/);if(xm&&num(xm[2])>=20&&num(xm[2])<=70)liters=num(xm[1])}
   if(liters>150)liters=0;
   const brand=BRANDS.find(([,r])=>r.test(all));
-  const place=brand?brand[0]:(lines.find(x=>/[a-zá-ž]{3}/i.test(x)&&!/\b(i[cč]o?|di[cč]|doklad|[uú][cč]tenk|faktur|tel|www)\b/i.test(x))||'').replace(/[^\p{L}\d .,&\-]/gu,'').trim().slice(0,40);
+  const shop=brand?brand[0]:(lines.find(x=>/[a-zá-ž]{3}/i.test(x)&&!/\b(i[cč]o?|di[cč]|doklad|[uú][cč]tenk|faktur|tel|www|datum|pokladn)\b/i.test(x))||'').replace(/[^\p{L}\d .,&\-]/gu,'').replace(/\s{2,}/g,' ').trim().slice(0,40);
+  const cm=lines.join('\n').match(/(?<!\d)\d{3}\s?\d{2}\s+([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][\p{L}]+(?:[ -][\p{L}]+){0,2})/u);
+  const city=cm?cm[1].replace(/\s+(?:\d.*)?$/,'').trim():'';
+  const place=[shop,city&&!plain(shop).includes(plain(city))?city:''].filter(Boolean).join(', ').slice(0,60);
   const isFuel=FUEL_W.test(all)||(brand&&liters>0&&/\b(cs|cerpaci)\b|shell|omv|\bmol\b|benzina|orlen|euro ?oil|robin|ono|lukoil|prim|total|agip|avia/.test(brand[0].toLowerCase()+' '+all));
   if(isFuel&&(liters||FUEL_W.test(all)))return{type:'fuel',amount,date,liters,place,note:''};
   for(const [type,cat,re] of RULES){let i=pl.findIndex(t=>re.test(t)&&money(t).length);if(i<0)i=pl.findIndex(t=>re.test(t));if(i>=0)return{type,cat,amount,date,place,note:lines[i].replace(/[^\p{L}\d .,\-/]/gu,'').replace(/\s*\d{1,3}(?:[ .]\d{3})*[,.]\d{2}.*$/,'').trim().slice(0,40)}}

@@ -1,11 +1,11 @@
-/* VOICE: practical, calm logbook for one car; numbers first.
+﻿/* VOICE: practical, calm logbook for one car; numbers first.
    IDEA: a fuel-station receipt + a car's trip computer.
-   PICTURE: big "kolik mě auto stojí" readout with a monthly bar strip.
+   PICTURE: big "kolik mÄ› auto stojĂ­" readout with a monthly bar strip.
    COLOUR and TYPE: deep petrol ground, mint panels, coral for money out; Barlow Condensed figures, Barlow text.
    LAYOUT: phone = one column, tabs at the bottom, bottom-sheet forms;
            PC (>=1000px) = side rail, two-column dashboard, centred dialogs. */
 :root{color-scheme:light dark;--grn:#1f8a5b}
-/* barvy auta (--bg,--card,--ink,--mute,--line,--pet,--mint,--cor,--hdr1,--hdr3,--htx,--hmu,--cam) nastavuje config v index.html každého auta */
+/* barvy auta (--bg,--card,--ink,--mute,--line,--pet,--mint,--cor,--hdr1,--hdr3,--htx,--hmu,--cam) nastavuje config v index.html kaĹľdĂ©ho auta */
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
@@ -80,9 +80,9 @@ nav.tabs button[aria-current=true]{color:var(--cor);font-weight:600}
 .fab{position:fixed;right:max(16px,calc(50% - 364px));bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--cor);color:#fff;font-size:32px;line-height:1;box-shadow:0 6px 18px #0004;z-index:6}
 .fab span{display:none}
 nav.tabs .brand{display:none}
-/* úzké telefony: menší popisky záložek */
+/* ĂşzkĂ© telefony: menĹˇĂ­ popisky zĂˇloĹľek */
 @media(max-width:360px){nav.tabs button{font-size:11px}nav.tabs button svg{width:20px;height:20px}}
-/* PC a tablet na šířku */
+/* PC a tablet na ĹˇĂ­Ĺ™ku */
 @media(min-width:1000px){
   body{padding-bottom:0;padding-left:236px}
   .top{padding:26px 40px 26px}
@@ -145,15 +145,15 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .odo-r{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .odo-r .big2{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:32px;line-height:1.1}
 .it .a.km{color:var(--mute)}
-/* jednodušší formulář */
+/* jednoduĹˇĹˇĂ­ formulĂˇĹ™ */
 .more{margin:4px 0 10px;border-top:1px solid var(--line);padding-top:8px}
 .more summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0;list-style:none}
-.more summary::before{content:'+ '}.more[open] summary::before{content:'− '}
+.more summary::before{content:'+ '}.more[open] summary::before{content:'â’ '}
 .more summary::-webkit-details-marker{display:none}
 .more[open] summary{margin-bottom:8px}
 .rc:not(:has(img,.t)){border:0;padding:0}
 .pick{display:grid;gap:10px}.pick .btn{min-height:52px;font-size:17px;justify-content:center}
-/* tlačítko tachometru vedle foťáku */
+/* tlaÄŤĂ­tko tachometru vedle foĹĄĂˇku */
 .odob{position:fixed;right:calc(max(16px,calc(50% - 364px)) + 144px);bottom:calc(76px + env(safe-area-inset-bottom));height:60px;border-radius:30px;border:0;background:var(--card);color:var(--ink);padding:0 16px 0 12px;display:flex;align-items:center;gap:6px;box-shadow:0 6px 18px #0003;z-index:6;font:700 18px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .odob svg{width:26px;height:26px;flex:none;color:var(--cam)}
 .lnk{border:0;background:none;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
@@ -161,7 +161,7 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .odob{background:#fff;color:#111;left:max(16px,calc(50% - 364px));justify-content:center;font-size:22px;gap:8px}
 .odob svg{color:#111}
 @media(min-width:1000px){.odob{left:auto;min-width:220px}}
-/* graf s osou Kč */
+/* graf s osou KÄŤ */
 .chart{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;margin-top:30px}
 .yax{position:relative;font-size:12px;color:var(--mute);min-width:50px;text-align:right}
 .yax span{position:absolute;right:0;transform:translateY(50%);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -174,8 +174,13 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .it .d.doc{display:flex;align-items:center;justify-content:center;color:var(--cam)}
 .it .d.doc svg{width:26px;height:26px}
 .rc .pdf{display:flex;align-items:center;justify-content:center;width:64px;height:84px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#c62828;font-weight:700;text-decoration:none}
-/* menší tlačítko tachometru */
+/* menĹˇĂ­ tlaÄŤĂ­tko tachometru */
 .odob{height:48px;border-radius:24px;font-size:17px;padding:0 14px 0 10px;gap:6px;bottom:calc(82px + env(safe-area-inset-bottom))}
 .odob svg{width:22px;height:22px}
 @media(min-width:1000px){.odob{height:46px;bottom:31px;min-width:170px}}
 .odob{left:auto;min-width:150px}
+/* poĹ™adĂ­ zleva: foĹĄĂˇk, +, tachometr (ĂşplnÄ› vpravo) */
+.odob{right:max(16px,calc(50% - 364px));min-width:150px;width:150px;justify-content:center}
+.fab{right:calc(max(16px,calc(50% - 364px)) + 162px)}
+.cam{right:calc(max(16px,calc(50% - 364px)) + 234px)}
+@media(min-width:1000px){.odob{right:40px;width:180px;min-width:180px}.fab{right:232px}.cam{right:414px}}
