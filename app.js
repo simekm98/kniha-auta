@@ -21,6 +21,7 @@ document.body.insertAdjacentHTML('afterbegin',`<header class="top">
 <button class="cam on" id="cam" aria-label="Vyfotit účtenku" title="Vyfotit účtenku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
 <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
 <input type="file" id="galFile" accept="image/*" hidden>
+<input type="file" id="docFile" accept="image/*,application/pdf" hidden>
 <button class="fab" id="fab" aria-label="Přidat záznam" title="Přidat záznam (N)"><b>+</b><span>Přidat záznam</span></button>
 <nav class="tabs" id="tabs"></nav>
 <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
@@ -33,7 +34,8 @@ const TYPES={
   acc:{n:'Doplňky',out:true,cats:['Topení / Webasto','Výbava interiéru','Elektronika','Nosiče a boxy','Spaní v autě','Jiné']},
   friend:{n:'Spolujízda',out:false},
   trip:{n:'Služebky',out:false},
-  odo:{n:'Tachometr',out:false,hide:true}   // jen stav km, bez peněz a bez vlastní záložky
+  odo:{n:'Tachometr',out:false,hide:true},  // jen stav km, bez peněz a bez vlastní záložky
+  doc:{n:'Dokument',out:false,hide:true,form:false,cats:['Kupní smlouva','Technický průkaz','Pojištění / zelená karta','STK protokol','Servisní knížka','Návod / manuál','Jiné']}
 };
 const ICONS={
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -66,7 +68,7 @@ try{const c=JSON.parse(localStorage.getItem(CAR.key)||'null');if(c){S.entries=c.
 const migrateBuy=()=>{let n=0;for(const e of S.entries)if(e.type==='run'&&e.cat!==BUY&&/^\s*(koup[ěe]|n[áa]kup|po[řr][íi]zen[íi])\s+auta\s*$/i.test(e.note||'')){e.cat=BUY;e.upd=Date.now();n++}if(n)cacheSave();return n};
 migrateBuy();
 try{L={...L,...JSON.parse(localStorage.getItem(CAR.key+'Local')||'{}')};if(!L.clientId)L.clientId=DEFAULT_CLIENT_ID}catch(_){}
-const FILE=CAR.file,API='https://www.googleapis.com',FOLDER=CAR.name+' – účtenky';
+const FILE=CAR.file,API='https://www.googleapis.com',FOLDERS={folderId:CAR.name+' – účtenky',docFolderId:CAR.name+' – dokumenty'};
 /* fotky účtenek čekající na nahrání: IndexedDB (klíč = id záznamu) */
 const idb=(()=>{let p;const db=()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open(CAR.key+'Img',1);r.onupgradeneeded=()=>r.result.createObjectStore('img');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
   const tx=(m,f)=>db().then(d=>new Promise((ok,no)=>{const t=d.transaction('img',m);const r=f(t.objectStore('img'));t.oncomplete=()=>ok(r?.result);t.onerror=()=>no(t.error)}));
@@ -115,7 +117,7 @@ async function gapi(path,opt={}){
   const r=await fetch(API+path,{...opt,headers:{Authorization:'Bearer '+L.token,...(opt.headers||{})}});
   if(r.status===401){L.token='';L.tokenExp=0;localSave();throw new Error('Přihlášení vypršelo – ťukni na Synchronizovat')}
   if(r.status===404&&L.fileId&&path.includes(L.fileId)){L.fileId='';localSave();throw Object.assign(new Error('soubor nenalezen'),{retry:true})}
-  if(r.status===404&&L.folderId&&opt.folder){L.folderId='';localSave();throw Object.assign(new Error('složka nenalezena'),{retry:true})}
+  if(r.status===404&&opt.folder&&L[opt.folder]){L[opt.folder]='';localSave();throw Object.assign(new Error('složka nenalezena'),{retry:true})}
   if(!r.ok)throw new Error('Google Disk: chyba '+r.status);return r;
 }
 async function sync(interactive){
@@ -135,12 +137,13 @@ async function sync(interactive){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hasToken())sync(false)});
 
-async function driveFolder(){
-  if(L.folderId)return L.folderId;
+async function driveFolder(k='folderId'){
+  const FOLDER=FOLDERS[k];
+  if(L[k])return L[k];
   const q=encodeURIComponent(`name='${FOLDER}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
   const j=await(await gapi(`/drive/v3/files?q=${q}&spaces=drive&fields=files(id)`)).json();let id=j.files?.[0]?.id;
   if(!id)id=(await(await gapi('/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:FOLDER,mimeType:'application/vnd.google-apps.folder'})})).json()).id;
-  L.folderId=id;localSave();return id;
+  L[k]=id;localSave();return id;
 }
 async function uploadReceipts(){
   let keys=[];try{keys=await idb.keys()}catch(_){return 0}
@@ -149,10 +152,12 @@ async function uploadReceipts(){
     const e=S.entries.find(x=>x.id===id);
     if(!e||!e.rc||e.rc.drive){await idb.del(id);continue}
     const blob=await idb.get(id);if(!blob)continue;
-    const folder=await driveFolder();
-    const name=`${e.date||today()} ${TYPES[e.type].n} ${Math.round(num(e.amount))} Kč${e.note?' – '+String(e.note).replace(/[\\/:*?"<>|]/g,'').slice(0,40):''}.jpg`;
-    const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name,parents:[folder],mimeType:'image/jpeg'})],{type:'application/json'}));fd.append('file',blob);
-    const j=await(await gapi('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd,folder:true})).json();
+    const isDoc=e.type==='doc',fk=isDoc?'docFolderId':'folderId',folder=await driveFolder(fk);
+    const mime=blob.type||'image/jpeg',ext=mime==='application/pdf'?'pdf':mime==='image/png'?'png':'jpg',clean=t=>String(t).replace(/[\\/:*?"<>|]/g,'').slice(0,60);
+    const name=isDoc?`${clean(e.cat||'Dokument')}${e.note?' – '+clean(e.note):''} (${e.date||today()}).${ext}`
+      :`${e.date||today()} ${TYPES[e.type].n} ${Math.round(num(e.amount))} Kč${e.note?' – '+clean(e.note).slice(0,40):''}.${ext}`;
+    const fd=new FormData();fd.append('metadata',new Blob([JSON.stringify({name,parents:[folder],mimeType:mime})],{type:'application/json'}));fd.append('file',blob);
+    const j=await(await gapi('/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',body:fd,folder:fk})).json();
     e.rc={drive:j.id};e.upd=Date.now();await idb.del(id);n++;
   }
   if(n)cacheSave();return n;
@@ -163,7 +168,7 @@ function yearEntries(){return S.entries.filter(e=>(e.date||'').slice(0,4)===Stri
 function totals(list){
   const t={fuel:0,run:0,acc:0,friend:0,tripPaid:0,tripWait:0,liters:0,kmFuel:0,buy:0};
   for(const e of list){
-    if(e.type==='odo')continue;
+    if(e.type==='odo'||e.type==='doc')continue;
     if(e.type==='trip'){const v=tripCalc(e).t;e.paid?t.tripPaid+=v:t.tripWait+=v}
     else if(isBuy(e))t.buy+=num(e.amount);
     else t[e.type]+=num(e.amount);
@@ -178,6 +183,7 @@ function rowHTML(e){
   const d=new Date(e.date+'T12:00:00'),dd=isNaN(d)?'':d.getDate(),mm=isNaN(d)?'':d.toLocaleDateString('cs-CZ',{month:'short'});
   let title='',sub='';
   if(e.type==='fuel'){title=num(e.liters)?nf(e.liters)+' l '+CAR.fuel.gen:'Tankování';const pl=num(e.liters)?num(e.amount)/num(e.liters):0;sub=[pl?nf(pl)+' Kč/l':'',num(e.odo)?nf(e.odo,0)+' km':'',e.place,e.note].filter(Boolean).join(' · ')}
+  else if(e.type==='doc')return `<button class="it" data-id="${esc(e.id)}"><div class="d doc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div><div class="t"><div>${esc(e.note||e.cat)}</div><div>${esc([e.note?e.cat:'',e.date?new Date(e.date+'T12:00:00').toLocaleDateString('cs-CZ'):''].filter(Boolean).join(' · '))}</div></div><div class="a">${e.rc?.drive?'<span class="pill">na Disku</span>':e.rc?'<span class="pill w">čeká na nahrání</span>':'<span class="pill w">bez souboru</span>'}</div></button>`;
   else if(e.type==='odo')return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>Stav tachometru</div><div>${esc(e.note||'')}</div></div><div class="a num km">${esc(nf(e.odo,0))} km</div></button>`;
   else if(e.type==='friend'){title=e.who||'Spolujízda';sub=e.note||''}
   else if(e.type==='trip'){const c=tripCalc(e);title=(e.note||'Služební cesta');sub=num(e.km)?nf(e.km,0)+' km · '+CAR.fuel.n.toLowerCase()+' '+kc(c.f)+' · amortizace '+kc(c.a):'celková náhrada'}
@@ -210,7 +216,7 @@ function render(){
     const parts=[[CAR.fuel.n,t.fuel],['Provoz',t.run],['Doplňky',t.acc]];
     v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><h2>Po měsících</h2><div class="chart"><div class="yax"><b>Kč</b>${ticks.map(v=>`<span style="bottom:${v/mx*100}%">${nf(v,0)}</span>`).join('')}</div><div class="plot">${ticks.map(v=>`<em style="bottom:${v/mx*100}%"></em>`).join('')}<div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div></div><span></span><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div></div></section>
     <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Najeto ${S.year} <span class="note">(z tachometru)</span></span><span class="num">${t.kmFuel?nf(t.kmFuel,0)+' km':'–'}</span></div><div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div>${t.buy?`<div class="r"><span>Pořízení auta <span class="note">(nepočítá se do nákladů)</span></span><span class="num">${kc(t.buy)}</span></div>`:''}</section>
-    </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section></div>
+    </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.filter(e=>e.type!=='doc').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section><section class="card"><div class="tabsum"><h2 style="margin:0">Dokumenty</h2><button class="btn ghost" id="docBtn">+ Přidat</button></div><p class="note">Kupní smlouva, techničák, pojištění… Uloží se na Google Disk do složky „${esc(FOLDERS.docFolderId)}“.</p>${(()=>{const d=S.entries.filter(e=>e.type==='doc').sort((a,b)=>(a.cat||'').localeCompare(b.cat||'','cs')||(b.date||'').localeCompare(a.date||''));return d.length?'<div class="list">'+d.map(rowHTML).join('')+'</div>':''})()}</section></div>
     <section class="card c-y"><h2>Synchronizace a záloha</h2>
       <p class="note" id="status">${esc(statusText)}</p><p class="note">Data jsou v zařízení a synchronizují se přes Google Disk mezi telefonem a PC. Funguje i offline – synchronizace proběhne, až budeš online.</p>
       <div class="btns"><button class="btn" id="syncBtn">Synchronizovat</button><button class="btn ghost" id="connBtn">Připojení</button><button class="btn ghost" id="expJson">Záloha (JSON)</button><button class="btn ghost" id="expCsv">Export do Excelu (CSV)</button><button class="btn ghost" id="impBtn">Obnovit ze zálohy</button><button class="btn ghost" id="setBtn">Sazby služebních cest</button></div>
@@ -228,22 +234,23 @@ function render(){
 
 /* ---------- form ---------- */
 let formImg=null,formRcDrop=false,formUrl='';
-const RC_TYPES=['fuel','run','acc'];
+const RC_TYPES=['fuel','run','acc','doc'],SCAN_TYPES=['fuel','run','acc'];
 function openForm(type,e,lock){
   if(e&&!e.date)e={...e,date:today()};
-  e=e?{...e}:{type,date:today(),cat:TYPES[type]?.cats?.[0],cons:S.settings.cons,price:S.settings.price,rate:S.settings.rate,paid:false};
+  e=e?{...e}:{type,date:today(),cons:S.settings.cons,price:S.settings.price,rate:S.settings.rate,paid:false};
   const p=$('panel'),isNew=!e.id;
   const friends=[...new Set(S.entries.filter(x=>x.type==='friend'&&x.who).map(x=>x.who))];
   const F=(k,l,t='text',x='')=>`<label class="f"><span>${l}</span><input name="${k}" type="${t}" ${t==='number'?'inputmode="decimal" step="any"':''} value="${esc(e[k]??'')}" ${x}></label>`;
   let body='';
   const more=(x,lab)=>`<details class="more"><summary>${lab}</summary>${x}</details>`;
   const D=F('date','Datum','date','required');
-  if(e.type==='odo'){const lo=lastOdo();body=`<div class="g2">${F('odo','Stav tachometru (km)','number','required')}${D}</div>${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}) · <button type="button" class="lnk" id="odoEdit">upravit</button></p>`:''}${more(F('note','Poznámka'),'Poznámka')}`}
+  if(e.type==='doc')body=`<label class="f"><span>Druh dokumentu</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber druh…</option>${TYPES.doc.cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label><div class="g2">${F('note','Název (nepovinné)')}${D}</div>`;
+  else if(e.type==='odo'){const lo=lastOdo();body=`<div class="g2">${F('odo','Stav tachometru (km)','number','required')}${D}</div>${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}) · <button type="button" class="lnk" id="odoEdit">upravit</button></p>`:''}${more(F('note','Poznámka'),'Poznámka')}`}
   else if(e.type==='fuel')body=`<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${more(`<div class="g2">${F('liters','Litrů','number')}${F('odo','Tachometr (km)','number')}</div>${F('place','Pumpa')}${F('note','Poznámka')}`,'Další údaje – litry, km, pumpa')}`;
   else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${D}${more(F('note','Za co'),'Poznámka')}`;
   else if(e.type==='trip')body=`<div class="g2">${F('note','Kam')}${F('km','Km celkem','number','required')}</div><div class="g2">${D}<label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label></div><div class="calc" id="calc"></div>${more(`<div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}`,'Sazby')}`;
-  else body=`<label class="f"><span>Kategorie</span><select name="cat">${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${more(F('place','Obchod'),'Obchod')}`;
-  p.innerHTML=`<h3>${isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||e.scanned)?`<div class="types">${Object.entries(TYPES).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
+  else body=`<label class="f"><span>Kategorie</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber kategorii…</option>${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${more(F('place','Obchod'),'Obchod')}`;
+  p.innerHTML=`<h3>${e.type==='doc'?(isNew?'Nový dokument':'Dokument'):isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||e.scanned)?`<div class="types">${Object.entries(TYPES).filter(([,v])=>v.form!==false).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm" data-type="${e.type}">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
   $('sheet').classList.add('on');
   const frm=$('frm');
   if(matchMedia('(hover:hover) and (min-width:1000px)').matches)setTimeout(()=>frm.querySelector('input,select')?.focus(),30);
@@ -254,16 +261,17 @@ function openForm(type,e,lock){
   const rcDraw=async()=>{if(!rcBox)return;
     if(formUrl){URL.revokeObjectURL(formUrl);formUrl=''}
     let img=formImg;if(!img&&!formRcDrop&&e.rc&&!e.rc.drive)img=await idb.get(e.id).catch(()=>null);
-    const btns=`<div class="rb"><button type="button" class="btn ghost" data-ph="cam">📷 Vyfotit účtenku</button><button type="button" class="btn ghost" data-ph="gal">🖼 Z galerie</button></div>`;
-    if(img){formUrl=URL.createObjectURL(img);rcBox.innerHTML=`<img src="${formUrl}" alt="Účtenka" id="rcImg"><div class="t">Účtenka přiložena<small>${hasToken()||!L.clientId?'Nahraje se na Google Disk při synchronizaci.':'Nahraje se na Google Disk, až synchronizuješ.'}</small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>`}
-    else if(e.rc?.drive&&!formRcDrop)rcBox.innerHTML=`<div class="t">Účtenka je na Google Disku<small><a href="https://drive.google.com/file/d/${esc(e.rc.drive)}/view" target="_blank" rel="noopener">Otevřít účtenku</a></small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>${btns}`;
+    const isDoc=e.type==='doc';
+    const btns=isDoc?`<div class="rb"><button type="button" class="btn ghost" data-ph="cam">📷 Vyfotit</button><button type="button" class="btn ghost" data-ph="doc">📄 Vybrat soubor</button></div>`:`<div class="rb"><button type="button" class="btn ghost" data-ph="cam">📷 Vyfotit účtenku</button><button type="button" class="btn ghost" data-ph="gal">🖼 Z galerie</button></div>`;
+    if(img){formUrl=URL.createObjectURL(img);rcBox.innerHTML=`${img.type==='application/pdf'?'<a class="pdf" href="'+formUrl+'" target="_blank" rel="noopener">PDF</a>':`<img src="${formUrl}" alt="" id="rcImg">`}<div class="t">${isDoc?'Soubor přiložen':'Účtenka přiložena'}<small>${hasToken()||!L.clientId?'Nahraje se na Google Disk při synchronizaci.':'Nahraje se na Google Disk, až synchronizuješ.'}</small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>`}
+    else if(e.rc?.drive&&!formRcDrop)rcBox.innerHTML=`<div class="t">${isDoc?'Soubor je na Google Disku':'Účtenka je na Google Disku'}<small><a href="https://drive.google.com/file/d/${esc(e.rc.drive)}/view" target="_blank" rel="noopener">Otevřít</a></small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>${btns}`;
     else if(e.rc&&!formRcDrop)rcBox.innerHTML=`<div class="t">Účtenka čeká na nahrání<small>Fotka je v jiném zařízení – nahraje se, až tam synchronizuješ.</small></div>`;
     else rcBox.innerHTML=btns;
   };
   if(rcBox){rcBox.onclick=ev=>{const b=ev.target.closest('[data-ph]');
       if(ev.target.id==='rcImg'){const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${formUrl}" alt="">`;z.onclick=()=>z.remove();document.body.appendChild(z);return}
       if(!b)return;const k=b.dataset.ph;
-      if(k==='cam')$('camFile').click();else if(k==='gal')$('galFile').click();else if(k==='del'){formImg=null;formRcDrop=true;rcDraw()}};
+      if(k==='cam')$('camFile').click();else if(k==='gal')$('galFile').click();else if(k==='doc')$('docFile').click();else if(k==='del'){formImg=null;formRcDrop=true;rcDraw()}};
     rcBox.redraw=rcDraw;rcDraw()}
   p.querySelector('[data-close]').onclick=close;
   const del=$('del');if(del)del.onclick=async()=>{if(del.dataset.c){close();try{await remove(e.id);toast('Smazáno')}catch(err){toast('Nepodařilo se smazat')}}else{del.dataset.c=1;del.textContent='Opravdu smazat?'}};
@@ -289,8 +297,8 @@ function close(){$('sheet').classList.remove('on');formImg=null;formRcDrop=false
 /* ---------- receipt scan ---------- */
 let canScan=false,scanning=false;
 function initScan(){canScan=true} // Gemini, když je klíč; jinak čtení přímo v telefonu (Tesseract)
-function shrink(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+function shrink(file,max=1800){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?ok(b):no(new Error('obrázek nejde zpracovat')),'image/jpeg',.82)};
   im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('obrázek nejde otevřít'))};im.src=u})}
 const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=()=>no(r.error);r.readAsDataURL(blob)});
@@ -298,13 +306,17 @@ const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(S
 let photoBusy=null;
 async function photo(file){
   const wasOpen=$('sheet').classList.contains('on')&&!!$('rc');
+  if(wasOpen&&$('frm')?.dataset.type==='doc'){
+    const pr=file.type==='application/pdf'?Promise.resolve(file):shrink(file,2600);photoBusy=pr.catch(()=>null);
+    try{formImg=await pr;formRcDrop=false;$('rc')?.redraw()}catch(_){toast('Soubor nejde otevřít')}return}
+  if(file.type==='application/pdf'){toast('PDF jde přiložit jen k dokumentu');return}
   const pr=shrink(file);photoBusy=pr.catch(()=>null);
   let blob;try{blob=await pr}catch(_){toast('Fotku nejde otevřít');return}
   const open=$('sheet').classList.contains('on')&&$('rc');
   if(wasOpen&&!open)return; // formulář mezitím zavřen
   if(open){formImg=blob;formRcDrop=false;$('rc').redraw();if(canScan&&!$('del'))scan(blob,true);return}
   if(canScan){scan(blob,false);return}
-  openForm(RC_TYPES.includes(S.tab)?S.tab:'fuel');formImg=blob;$('rc')?.redraw();
+  openForm(SCAN_TYPES.includes(S.tab)?S.tab:'fuel');formImg=blob;$('rc')?.redraw();
 }
 async function askGemini(prompt,blob){
   const data=await b64(blob);
@@ -382,7 +394,7 @@ Když údaj nejde přečíst, dej null. Datum na českých účtenkách bývá D
     try{r=parseReceipt(await ocr(blob));err=null}catch(e){err=err||e}}
   try{
     if(!r)throw err||new Error('x');
-    const type=RC_TYPES.includes(r?.type)?r.type:'run';
+    const type=SCAN_TYPES.includes(r?.type)?r.type:'run';
     const cats=TYPES[type].cats;
     if(!$('sheet').classList.contains('on')&&inForm)return; // formulář mezitím zavřen
     const keep=inForm?Object.fromEntries(new FormData($('frm'))):{};
@@ -392,7 +404,7 @@ Když údaj nejde přečíst, dej null. Datum na českých účtenkách bývá D
     close();openForm(type,e);formImg=blob;$('rc')?.redraw();
     toast(`Účtenka → ${TYPES[type].n}${e.cat?' · '+e.cat:''}${e.amount?' · '+kc(e.amount):''}. Zkontroluj a ulož.`,4500);
   }catch(err){
-    if(!inForm){close();openForm(RC_TYPES.includes(S.tab)?S.tab:'fuel');formImg=blob;$('rc')?.redraw()}
+    if(!inForm){close();openForm(SCAN_TYPES.includes(S.tab)?S.tab:'fuel');formImg=blob;$('rc')?.redraw()}
     const m={bad_key:'Gemini klíč nefunguje – zkontroluj ho v Připojení.',rate_limited:'Moc požadavků – zkus to za chvíli.',invalid_json:'Účtenku se nepodařilo přečíst – zkus ostřejší fotku.',ocr_load:'Čtečku účtenek se nepodařilo stáhnout – jsi online?'};
     toast(m[err?.code]||(navigator.onLine?'Účtenku se nepodařilo přečíst – vyplň údaje ručně.':'Bez internetu účtenku nepřečtu.'),4000);
   }finally{scanning=false}
@@ -454,6 +466,7 @@ document.addEventListener('click',ev=>{
   else if(id==='setBtn')settingsForm();
   else if(id==='connBtn')connForm();
   else if(id==='syncBtn')sync(true);
+  else if(id==='docBtn')openForm('doc',null,true);
   else if(ev.target.closest('#odoBtn'))openForm('odo',null,true);
   else if(id==='odoEdit'){const lo=lastOdo();if(lo)openForm(lo.type,lo)}
   else if(ev.target===$('sheet'))close();
@@ -462,7 +475,7 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){close();return}
   if((ev.key==='n'||ev.key==='N')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!$('sheet').classList.contains('on')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){ev.preventDefault();openForm(S.tab==='home'?'fuel':S.tab,null,S.tab!=='home')}});
 $('year').onchange=ev=>{S.year=+ev.target.value;render()};
 $('importFile').onchange=ev=>{const f=ev.target.files[0];if(f)importJSON(f);ev.target.value=''};
-for(const id of ['camFile','galFile'])$(id).onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)photo(f)};
+for(const id of ['camFile','galFile','docFile'])$(id).onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)photo(f)};
 render();setStatus();initScan();if(hasToken())sync(false);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 

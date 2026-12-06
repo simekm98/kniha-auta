@@ -170,3 +170,12 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .plot em{position:absolute;left:0;right:0;height:0;border-top:1px dashed var(--line)}
 .plot .bars{position:relative}
 .chart .mlab{margin-top:4px}
+/* dokumenty */
+.it .d.doc{display:flex;align-items:center;justify-content:center;color:var(--cam)}
+.it .d.doc svg{width:26px;height:26px}
+.rc .pdf{display:flex;align-items:center;justify-content:center;width:64px;height:84px;border-radius:8px;border:1px solid var(--line);background:#fff;color:#c62828;font-weight:700;text-decoration:none}
+/* menší tlačítko tachometru */
+.odob{height:48px;border-radius:24px;font-size:17px;padding:0 14px 0 10px;gap:6px;bottom:calc(82px + env(safe-area-inset-bottom))}
+.odob svg{width:22px;height:22px}
+@media(min-width:1000px){.odob{height:46px;bottom:31px;min-width:170px}}
+.odob{left:auto;min-width:150px}
