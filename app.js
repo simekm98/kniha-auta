@@ -35,7 +35,7 @@ const TYPES={
   acc:{n:'Doplňky',out:true,hide:true,form:false},   // staré záznamy – převádí se do Provozu
   friend:{n:'Spolujízda',out:false},
   trip:{n:'Služebky',out:false},
-  odo:{n:'Tachometr',out:false,hide:true},  // jen stav km, bez peněz a bez vlastní záložky
+  odo:{n:'Jízdy',out:false},  // jízda / stav tachometru + podmínky (vozík…) – bez peněz
   doc:{n:'Dokument',out:false,hide:true,form:false,cats:['Kupní smlouva','Technický průkaz','Pojištění / zelená karta','STK protokol','Servisní knížka','Návod / manuál','Jiné']}
 };
 const ICONS={
@@ -45,6 +45,7 @@ const ICONS={
   rep:'<path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.6 17.1a1.5 1.5 0 0 0 2.1 2.1l5.7-5.7a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.1-.6-.6-2.1z"/>',
   acc:'<path d="M20 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1zM16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M3 13h18"/>',
   friend:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M17 4a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5.2-5-5.8"/>',
+  odo:'<path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.3"/>',
   trip:'<path d="M6 21c-1.7 0-3-1.3-3-3s1.3-3 3-3h12a3 3 0 0 0 0-6H9"/><circle cx="6" cy="6" r="3"/><path d="M18 21v-4m-2 2h4"/>'
 };
 const DEF={cons:CAR.cons,price:CAR.price,rate:CAR.rate};
@@ -57,6 +58,7 @@ const num=v=>{const x=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));r
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const toast=(t,ms=2600)=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',ms)};
+const TAGS=['Vozík','Plně naložené','Střešní box','Dálnice','Město','Zima'];
 const BUY='Pořízení auta';const isBuy=e=>e.type==='run'&&e.cat===BUY; // pořizovací cena se nepočítá do nákladů
 const tripCalc=e=>{if(!num(e.km)&&num(e.amount))return{f:0,a:0,t:num(e.amount)};const km=num(e.km),f=km*num(e.cons)/100*num(e.price),a=km*num(e.rate);return{f,a,t:f+a}};
 const val=e=>e.type==='trip'?tripCalc(e).t:num(e.amount);
@@ -187,13 +189,52 @@ function totals(list){
   t.kmFuel=odo.length>1?Math.max(...odo)-Math.min(...odo):0;
   t.cost=t.fuel+t.run+t.rep+t.acc;t.net=t.cost-t.friend-t.tripPaid;return t;
 }
+/* ---------- analýza jízd a spotřeby ---------- */
+function analyze(){
+  const fu=S.entries.filter(e=>e.type==='fuel'&&num(e.odo)>0).sort((a,b)=>num(a.odo)-num(b.odo));
+  const rides=S.entries.filter(e=>e.type==='odo');
+  const iv=[];
+  for(let i=1;i<fu.length;i++){const a=fu[i-1],b=fu[i],km=num(b.odo)-num(a.odo),l=num(b.liters);if(km<=0||!l)continue;
+    const rs=rides.filter(r=>num(r.odo)>0?num(r.odo)>num(a.odo)&&num(r.odo)<=num(b.odo):(r.date||'')>(a.date||'')&&(r.date||'')<=(b.date||''));
+    const share={};for(const r of rs)for(const t of r.tags||[])share[t]=(share[t]||0)+(num(r.km)?num(r.km)/km:1);
+    for(const t in share)share[t]=Math.min(1,share[t]);
+    iv.push({a,b,km,l,lp:l/km*100,kc:num(b.amount),share})}
+  const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0),lp=arr=>{const k=sum(arr,x=>x.km);return k?sum(arr,x=>x.l)/k*100:0};
+  const tags=[...new Set(iv.flatMap(x=>Object.keys(x.share)))];
+  const byTag=tags.map(t=>{const w=iv.filter(x=>(x.share[t]||0)>=.3);return{t,lp:lp(w),n:w.length,km:sum(w,x=>x.km)}}).filter(x=>x.n);
+  const base=iv.filter(x=>!Object.keys(x.share).length);
+  const kmTag={};for(const r of rides)for(const t of r.tags||[])kmTag[t]=(kmTag[t]||0)+num(r.km);
+  const od=S.entries.filter(e=>(e.type==='fuel'||e.type==='odo')&&num(e.odo)>0).map(e=>num(e.odo));
+  const kmAll=od.length>1?Math.max(...od)-Math.min(...od):0;
+  const costAll=sum(S.entries.filter(e=>TYPES[e.type]?.out&&!isBuy(e)),val),fuelAll=sum(S.entries.filter(e=>e.type==='fuel'),e=>num(e.amount));
+  return{iv,avg:lp(iv),base:lp(base),baseN:base.length,byTag,kmTag,kmAll,costAll,fuelAll,rides};
+}
+function ridesView(){
+  const A=analyze(),pct=(x,b)=>b&&x?` <span class="note">(${x>=b?'+':''}${nf((x/b-1)*100,0)} %)</span>`:'';
+  const cons=A.iv.length?`<div class="bigrow"><div><div class="big2 num">${nf(A.avg,1)} l/100 km</div><div class="note">průměr z ${A.iv.length} ${A.iv.length===1?'tankování':'tankování'}</div></div></div>
+    ${A.baseN?`<div class="r"><span>Běžná jízda (bez podmínek)</span><span class="num">${nf(A.base,1)} l</span></div>`:''}
+    ${A.byTag.map(x=>`<div class="r"><span>${esc(x.t)} <span class="note">· ${x.n}× · ${nf(x.km,0)} km</span></span><span class="num">${nf(x.lp,1)} l${pct(x.lp,A.baseN?A.base:A.avg)}</span></div>`).join('')}`
+    :`<p class="note">Spotřeba se spočítá ze dvou a více tankování, u kterých zadáš <b>litry</b> a <b>stav tachometru</b> (nejlépe tankovat do plna). Podmínky jízd (vozík…) se pak přiřadí k tankování, do kterého spadají.</p>`;
+  const kmt=Object.entries(A.kmTag).filter(([,k])=>k>0).sort((a,b)=>b[1]-a[1]);
+  const km=`<div class="r"><span>Najeto celkem <span class="note">(z tachometru)</span></span><span class="num">${A.kmAll?nf(A.kmAll,0)+' km':'–'}</span></div>
+    ${kmt.map(([t,k])=>`<div class="r"><span>${esc(t)}</span><span class="num">${nf(k,0)} km</span></div>`).join('')}
+    <div class="r"><span>Náklady na 1 km</span><span class="num">${A.kmAll?nf(A.costAll/A.kmAll,2)+' Kč':'–'}</span></div>
+    <div class="r"><span>${esc(CAR.fuel.n)} na 1 km</span><span class="num">${A.kmAll?nf(A.fuelAll/A.kmAll,2)+' Kč':'–'}</span></div>`;
+  const tbl=A.iv.length?`<div class="tblw"><table class="tbl"><thead><tr><th>Tankováno</th><th>km</th><th>l</th><th>l/100</th><th>Podmínky</th></tr></thead><tbody>${A.iv.slice().reverse().map(x=>`<tr><td>${esc(new Date(x.b.date+'T12:00:00').toLocaleDateString('cs-CZ'))}</td><td class="num">${nf(x.km,0)}</td><td class="num">${nf(x.l,1)}</td><td class="num">${nf(x.lp,1)}</td><td>${esc(Object.keys(x.share).join(', '))}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="btn ghost" id="expCons">Export spotřeby (CSV)</button></div>`:'';
+  const list=A.rides.filter(e=>(e.date||'').slice(0,4)===String(S.year));
+  return `<div class="tabview"><section class="card split"><h2>Spotřeba</h2>${cons}</section><section class="card split"><h2>Kilometry a cena za km</h2>${km}</section>${tbl?`<section class="card"><h2>Tankování po tankování</h2>${tbl}</section>`:''}<section class="card"><div class="tabsum"><h2 style="margin:0">Jízdy ${S.year}</h2><button class="btn ghost" id="rideBtn">+ Jízda</button></div>${listHTML(list)}</section></div>`;
+}
+function consCSV(){const A=analyze(),q=x=>'"'+String(x??'').replace(/"/g,'""')+'"',dn=x=>String(Math.round(x*100)/100).replace('.',',');
+  const h=['Od','Do','Tachometr od','Tachometr do','Km','Litry','l/100 km','Kč','Kč/km',...new Set(A.iv.flatMap(x=>Object.keys(x.share)))];
+  const tg=h.slice(9);
+  return '﻿'+[h.map(q).join(';'),...A.iv.map(x=>[x.a.date,x.b.date,x.a.odo,x.b.odo,dn(x.km),dn(x.l),dn(x.lp),dn(x.kc),dn(x.kc/x.km),...tg.map(t=>x.share[t]?dn(x.share[t]*100)+' %':'')].map(q).join(';'))].join('\r\n')}
 function lastOdo(){return S.entries.filter(e=>num(e.odo)>0&&(e.type==='fuel'||e.type==='odo')).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||num(b.odo)-num(a.odo))[0]}
 function rowHTML(e){
   const d=new Date(e.date+'T12:00:00'),dd=isNaN(d)?'':d.getDate(),mm=isNaN(d)?'':d.toLocaleDateString('cs-CZ',{month:'short'});
   let title='',sub='';
   if(e.type==='fuel'){title=num(e.liters)?nf(e.liters)+' l '+CAR.fuel.gen:'Tankování';const pl=num(e.liters)?num(e.amount)/num(e.liters):0;sub=[pl?nf(pl)+' Kč/l':'',num(e.odo)?nf(e.odo,0)+' km':'',e.place,e.note].filter(Boolean).join(' · ')}
   else if(e.type==='doc')return `<button class="it" data-id="${esc(e.id)}"><div class="d doc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div><div class="t"><div>${esc(e.note||e.cat)}</div><div>${esc([e.note?e.cat:'',e.date?new Date(e.date+'T12:00:00').toLocaleDateString('cs-CZ'):''].filter(Boolean).join(' · '))}</div></div><div class="a">${e.rc?.drive?'<span class="pill">na Disku</span>':e.rc?'<span class="pill w">čeká na nahrání</span>':'<span class="pill w">bez souboru</span>'}</div></button>`;
-  else if(e.type==='odo')return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>Stav tachometru</div><div>${esc(e.note||'')}</div></div><div class="a num km">${esc(nf(e.odo,0))} km</div></button>`;
+  else if(e.type==='odo'){const tg=e.tags||[];return `<button class="it" data-id="${esc(e.id)}"><div class="d"><b>${esc(dd)}</b>${esc(mm)}</div><div class="t"><div>${tg.length?tg.map(t=>`<span class="tg">${esc(t)}</span>`).join(''):num(e.odo)?'Stav tachometru':'Jízda'}</div><div>${esc([num(e.km)?'ujeto '+nf(e.km,0)+' km':'',e.note].filter(Boolean).join(' · '))}</div></div><div class="a num km">${num(e.odo)?esc(nf(e.odo,0))+' km':''}</div></button>`}
   else if(e.type==='friend'){title=e.who||'Spolujízda';sub=e.note||''}
   else if(e.type==='trip'){const c=tripCalc(e);title=(e.note||'Služební cesta');sub=num(e.km)?nf(e.km,0)+' km · '+CAR.fuel.n.toLowerCase()+' '+kc(c.f)+' · amortizace '+kc(c.a):'celková náhrada'}
   else{title=e.note||e.cat;sub=[e.note?e.cat:'',e.place].filter(Boolean).join(' · ')}
@@ -236,6 +277,7 @@ function render(){
     const list=L.filter(e=>e.type===S.tab),ty=TYPES[S.tab];let sum=0;list.forEach(e=>{if(!isBuy(e))sum+=val(e)});
     let extra='';
     if(S.tab==='run'&&t.buy)extra=`<p class="note">Bez pořízení auta (${kc(t.buy)}), to se do nákladů nepočítá.</p>`;
+    if(S.tab==='odo'){v.innerHTML=ridesView();return}
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
     if(S.tab==='fuel')extra=`<p class="note">${nf(t.liters,1)} l${t.liters?' · průměr '+nf(t.fuel/t.liters)+' Kč/l':''}${t.kmFuel?' · ujeto '+nf(t.kmFuel,0)+' km · '+nf(t.liters/t.kmFuel*100,1)+' l/100 km (orientačně)':''}</p>`;
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
@@ -256,12 +298,13 @@ function openForm(type,e,lock){
   const more=(x,lab)=>`<details class="more"><summary>${lab}</summary>${x}</details>`;
   const D=F('date','Datum','date','required');
   if(e.type==='doc')body=`<label class="f"><span>Druh dokumentu</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber druh…</option>${TYPES.doc.cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label><div class="g2">${F('note','Název (nepovinné)')}${D}</div>`;
-  else if(e.type==='odo'){const lo=lastOdo();body=`<div class="g2">${F('odo','Stav tachometru (km)','number','required')}${D}</div>${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}) · <button type="button" class="lnk" id="odoEdit">upravit</button></p>`:''}${more(F('note','Poznámka'),'Poznámka')}`}
+  else if(e.type==='odo'){const lo=lastOdo(),tg=e.tags||[];e.tagx=tg.filter(x=>!TAGS.includes(x)).join(', ');
+    body=`<div class="g2">${F('km','Ujeto km','number')}${F('odo','Stav tachometru','number')}</div>${D}<div class="f"><span>Podmínky jízdy</span><div class="tags">${TAGS.map(t=>`<label class="tag"><input type="checkbox" name="tag" value="${esc(t)}" ${tg.includes(t)?'checked':''}><span>${esc(t)}</span></label>`).join('')}</div></div>${F('tagx','Jiné podmínky (oddělit čárkou)')}`;body+=`${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}) · <button type="button" class="lnk" id="odoEdit">upravit</button></p>`:''}${more(F('note','Poznámka'),'Poznámka')}`}
   else if(e.type==='fuel')body=`<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${e.place?F('place','Pumpa'):''}${more(`<div class="g2">${F('liters','Litrů','number')}${F('odo','Tachometr (km)','number')}</div>${e.place?'':F('place','Pumpa')}${F('note','Poznámka')}`,e.place?'Další údaje – litry, km':'Další údaje – litry, km, pumpa')}`;
   else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${D}${more(F('note','Za co'),'Poznámka')}`;
   else if(e.type==='trip')body=`<div class="g2">${F('note','Kam')}${F('km','Km celkem','number','required')}</div><div class="g2">${D}<label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label></div><div class="calc" id="calc"></div>${more(`<div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}`,'Sazby')}`;
   else body=`<label class="f"><span>Kategorie</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber kategorii…</option>${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${e.place?F('place','Místo / obchod'):more(F('place','Obchod'),'Obchod')}`;
-  p.innerHTML=`<h3>${e.type==='doc'?(isNew?'Nový dokument':'Dokument'):isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||e.scanned)?`<div class="types">${Object.entries(TYPES).filter(([,v])=>v.form!==false).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm" data-type="${e.type}">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
+  p.innerHTML=`<h3>${e.type==='odo'?(isNew?'Jízda / stav km':'Upravit jízdu'):e.type==='doc'?(isNew?'Nový dokument':'Dokument'):isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||e.scanned)?`<div class="types">${Object.entries(TYPES).filter(([,v])=>v.form!==false).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm" data-type="${e.type}">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
   $('sheet').classList.add('on');
   const frm=$('frm');
   if(matchMedia('(hover:hover) and (min-width:1000px)').matches)setTimeout(()=>frm.querySelector('input,select')?.focus(),30);
@@ -294,7 +337,9 @@ function openForm(type,e,lock){
     if(!out.date)out.date=today();
     if(RC_TYPES.includes(out.type)&&formImg){out.rc={pending:true};try{await idb.put(out.id,formImg)}catch(_){delete out.rc;toast('Fotku účtenky se nepodařilo uložit')}}
     else if(formRcDrop||!RC_TYPES.includes(out.type)){delete out.rc;idb.del(out.id).catch(()=>{})}
-    if(out.type==='odo'&&!(out.odo>0)){toast('Zadej stav tachometru');return}
+    if(out.type==='odo'){out.tags=[...frm.querySelectorAll('[name=tag]:checked')].map(x=>x.value).concat(String(d.tagx||'').split(',').map(x=>x.trim()).filter(Boolean));delete out.tag;delete out.tagx;
+      if(!(out.odo>0)&&!(out.km>0)){toast('Zadej ujeté km nebo stav tachometru');return}
+      if(!(out.km>0)&&out.odo>0){const pv=S.entries.filter(x=>x.id!==out.id&&(x.type==='fuel'||x.type==='odo')&&num(x.odo)>0&&num(x.odo)<out.odo).sort((a,b)=>num(b.odo)-num(a.odo))[0];if(pv)out.km=out.odo-num(pv.odo)}}
     close();S.year=+out.date.slice(0,4);S.tab=TYPES[out.type].hide?'home':out.type;
     try{await persist(out);toast(out.rc?.pending&&!hasToken()?'Uloženo · účtenka se nahraje na Disk po synchronizaci':'Uloženo')}catch(err){toast('Uložení selhalo: '+(err.code||'chyba'))}
   };
@@ -437,10 +482,10 @@ async function offer(filename,data){
   $('cp').onclick=()=>navigator.clipboard.writeText(data).then(()=>toast('Zkopírováno'),()=>toast('Označ text a zkopíruj ručně'));
 }
 function csv(){
-  const h=['Datum','Sekce','Kategorie / kdo','Místo','Popis','Částka Kč','Litry','Tachometr km','Služební km','Spotřeba l/100','Cena '+CAR.fuel.gen,'Sazba Kč/km',CAR.fuel.n+' Kč','Amortizace Kč','Proplaceno'];
+  const h=['Datum','Sekce','Kategorie / kdo','Místo','Popis','Částka Kč','Litry','Tachometr km','Km (cesta / jízda)','Spotřeba l/100','Cena '+CAR.fuel.gen,'Sazba Kč/km',CAR.fuel.n+' Kč','Amortizace Kč','Proplaceno','Podmínky jízdy'];
   const q=x=>'"'+String(x??'').replace(/"/g,'""')+'"',dn=x=>x===''||x==null?'':String(Math.round(x*100)/100).replace('.',',');
   const rows=S.entries.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(e=>{const c=e.type==='trip'?tripCalc(e):null;
-    return [e.date,TYPES[e.type].n,e.cat||e.who||'',e.place||'',e.note||'',dn(val(e)),dn(e.liters),dn(e.odo),dn(e.km),dn(c&&e.cons),dn(c&&e.price),dn(c&&e.rate),dn(c&&c.f),dn(c&&c.a),e.type==='trip'?(e.paid?'ano':'ne'):''].map(q).join(';')});
+    return [e.date,TYPES[e.type].n,e.cat||e.who||'',e.place||'',e.note||'',dn(val(e)),dn(e.liters),dn(e.odo),dn(e.km),dn(c&&e.cons),dn(c&&e.price),dn(c&&e.rate),dn(c&&c.f),dn(c&&c.a),e.type==='trip'?(e.paid?'ano':'ne'):'',(e.tags||[]).join(', ')].map(q).join(';')});
   return '﻿'+[h.map(q).join(';'),...rows].join('\r\n');
 }
 async function importJSON(file){
@@ -486,6 +531,8 @@ document.addEventListener('click',ev=>{
   else if(id==='connBtn')connForm();
   else if(ev.target.closest('.bar')){const b=ev.target.closest('.bar'),on=b.classList.contains('sel');document.querySelectorAll('.bar.sel').forEach(x=>x.classList.remove('sel'));if(!on)b.classList.add('sel');$('chCap').textContent=on?kc(totals(yearEntries()).cost):b.dataset.v}
   else if(id==='syncBtn')sync(true);
+  else if(id==='rideBtn')openForm('odo',null,true);
+  else if(id==='expCons')offer(CAR.slug+'-spotreba-'+today()+'.csv',consCSV());
   else if(id==='docBtn')openForm('doc',null,true);
   else if(ev.target.closest('#odoBtn'))openForm('odo',null,true);
   else if(id==='odoEdit'){const lo=lastOdo();if(lo)openForm(lo.type,lo)}

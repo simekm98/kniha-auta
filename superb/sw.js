@@ -1,5 +1,5 @@
 ﻿// Offline cache aplikace. PĹ™i zmÄ›nÄ› souborĹŻ zvyĹˇ verzi.
-const CACHE = 'superb-v12';
+const CACHE = 'superb-v13';
 const SHELL = ['./', './index.html', '../app.js', '../app.css', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './car.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

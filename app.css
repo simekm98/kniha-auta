@@ -196,3 +196,22 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .plot em:first-child{opacity:1}
 .mlab{gap:6px;font-size:11px}.mlab .cur{color:var(--ink);font-weight:600}
 .yax{font-size:11px}
+/* jízdy: podmínky jako přepínače */
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag input{position:absolute;opacity:0;pointer-events:none}
+.tag span{display:inline-block;border:1px solid var(--line);border-radius:20px;padding:8px 13px;cursor:pointer;user-select:none}
+.tag input:checked+span{background:var(--pet);border-color:var(--pet);color:#fff}
+.tag input:focus-visible+span{outline:2px solid var(--cam)}
+.tg{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:10px;padding:1px 7px;margin-right:4px}
+/* analýzy */
+.bigrow{margin-bottom:8px}.big2{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:32px;line-height:1.1}
+.tblw{overflow-x:auto;margin:0 -4px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:6px 4px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 4px;border-bottom:1px solid var(--line)}
+.tbl td.num{font-weight:600}
+@media(max-width:999px){
+  nav.tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  nav.tabs button{font-size:11px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  nav.tabs button svg{width:21px;height:21px}
+}
