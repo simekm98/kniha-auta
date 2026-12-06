@@ -4,7 +4,7 @@ const CAR=window.CAR;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.body.insertAdjacentHTML('afterbegin',`<header class="top">
   <img class="car" src="car.png" alt="">
-  <div class="row"><h1><img src="icon-192.png" alt=""><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
+  <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
   <div class="hero">
     <div class="big num" id="net">0 Kč</div>
     <div class="sub" id="netsub" hidden></div>
@@ -17,6 +17,7 @@ document.body.insertAdjacentHTML('afterbegin',`<header class="top">
   </div>
 </header>
 <main id="view"></main>
+<button class="odob" id="odoBtn" aria-label="Stav tachometru" title="Zapsat stav tachometru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18a9 9 0 1 1 15 0"/><path d="M12 13l4-4"/><circle cx="12" cy="13" r="1.3"/></svg><span id="odoVal">km</span></button>
 <button class="cam on" id="cam" aria-label="Vyfotit účtenku" title="Vyfotit účtenku"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg></button>
 <input type="file" id="camFile" accept="image/*" capture="environment" hidden>
 <input type="file" id="galFile" accept="image/*" hidden>
@@ -198,6 +199,7 @@ function render(){
   $('netsub').hidden=!(t.tripWait>0);$('netsub').textContent=t.tripWait>0?'+ čeká na proplacení '+kc(t.tripWait):'';
   $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">'+esc(CAR.name)+'</div>'+[['home','Přehled'],...Object.entries(TYPES).filter(([,v])=>!v.hide).map(([k,v])=>[k,v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
   if(TYPES[S.tab]?.hide)S.tab='home';
+  {const lo=lastOdo();$('odoVal').textContent=lo?nf(lo.odo,0)+' km':'Stav km'}
   $('ttl').textContent=S.tab==='home'?'Přehled':TYPES[S.tab].n;
   const v=$('view');
   if(S.tab==='home'){
@@ -205,7 +207,7 @@ function render(){
     for(const e of L){const i=+(e.date||'').slice(5,7)-1;if(i<0||i>11||isBuy(e))continue;TYPES[e.type].out?m[i].o+=val(e):(e.type!=='trip'||e.paid)&&(m[i].p+=val(e))}
     const mx=Math.max(1,...m.map(x=>x.o+x.p));
     const parts=[[CAR.fuel.n,t.fuel],['Provoz',t.run],['Doplňky',t.acc]];
-    v.innerHTML=`<div class="dash"><div class="col"><section class="card odo-c"><h2>Tachometr</h2><div class="odo-r"><div><div class="big2 num">${lastOdo()?nf(lastOdo().odo,0)+' km':'–'}</div><div class="note">${lastOdo()?'zapsáno '+new Date(lastOdo().date+'T12:00:00').toLocaleDateString('cs-CZ'):'Zatím žádný stav km'}</div></div><button class="btn" id="odoBtn">Zapsat stav km</button></div></section><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>spolujízda a proplacené cesty</span></div></section>
+    v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><h2>Po měsících</h2><div class="bars">${m.map(x=>`<div class="bar" title="${kc(x.o)} / ${kc(x.p)}"><i style="height:${x.o/mx*100}%"></i><i class="p" style="height:${x.p/mx*100}%"></i></div>`).join('')}</div><div class="mlab">${'1 2 3 4 5 6 7 8 9 10 11 12'.split(' ').map(x=>`<span>${x}</span>`).join('')}</div><div class="leg"><span><i style="background:var(--cor)"></i>výdaje</span><span><i style="background:var(--grn)"></i>spolujízda a proplacené cesty</span></div></section>
     <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Najeto ${S.year} <span class="note">(z tachometru)</span></span><span class="num">${t.kmFuel?nf(t.kmFuel,0)+' km':'–'}</span></div><div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div>${t.buy?`<div class="r"><span>Pořízení auta <span class="note">(nepočítá se do nákladů)</span></span><span class="num">${kc(t.buy)}</span></div>`:''}</section>
     </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section></div>
     <section class="card c-y"><h2>Synchronizace a záloha</h2>
@@ -226,20 +228,21 @@ function render(){
 /* ---------- form ---------- */
 let formImg=null,formRcDrop=false,formUrl='';
 const RC_TYPES=['fuel','run','acc'];
-function openForm(type,e){
+function openForm(type,e,lock){
+  if(e&&!e.date)e={...e,date:today()};
   e=e?{...e}:{type,date:today(),cat:TYPES[type]?.cats?.[0],cons:S.settings.cons,price:S.settings.price,rate:S.settings.rate,paid:false};
   const p=$('panel'),isNew=!e.id;
   const friends=[...new Set(S.entries.filter(x=>x.type==='friend'&&x.who).map(x=>x.who))];
   const F=(k,l,t='text',x='')=>`<label class="f"><span>${l}</span><input name="${k}" type="${t}" ${t==='number'?'inputmode="decimal" step="any"':''} value="${esc(e[k]??'')}" ${x}></label>`;
   let body='';
   const more=(x,lab)=>`<details class="more"><summary>${lab}</summary>${x}</details>`;
-  const D=F('date','Datum','date');
-  if(e.type==='odo'){const lo=lastOdo();body=`${F('odo','Stav tachometru (km)','number','required')}${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}).</p>`:''}${more(D+F('note','Poznámka'),'Datum a poznámka')}`}
-  else if(e.type==='fuel')body=`${F('amount','Částka (Kč)','number','required')}${more(`<div class="g2">${F('liters','Litrů','number')}${F('odo','Tachometr (km)','number')}</div><div class="g2">${D}${F('place','Pumpa')}</div>${F('note','Poznámka')}`,'Další údaje – litry, km, datum')}`;
-  else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${more(D+F('note','Za co'),'Datum a poznámka')}`;
-  else if(e.type==='trip')body=`<div class="g2">${F('note','Kam')}${F('km','Km celkem','number','required')}</div><label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label><div class="calc" id="calc"></div>${more(`${D}<div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}`,'Datum a sazby')}`;
-  else body=`<label class="f"><span>Kategorie</span><select name="cat">${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}${F('amount','Částka (Kč)','number','required')}${more(`<div class="g2">${D}${F('place','Obchod')}</div>`,'Další údaje – datum, obchod')}`;
-  p.innerHTML=`<h3>${isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew?`<div class="types">${Object.entries(TYPES).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
+  const D=F('date','Datum','date','required');
+  if(e.type==='odo'){const lo=lastOdo();body=`<div class="g2">${F('odo','Stav tachometru (km)','number','required')}${D}</div>${lo&&lo.id!==e.id?`<p class="note">Naposledy ${nf(lo.odo,0)} km (${new Date(lo.date+'T12:00:00').toLocaleDateString('cs-CZ')}) · <button type="button" class="lnk" id="odoEdit">upravit</button></p>`:''}${more(F('note','Poznámka'),'Poznámka')}`}
+  else if(e.type==='fuel')body=`<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${more(`<div class="g2">${F('liters','Litrů','number')}${F('odo','Tachometr (km)','number')}</div>${F('place','Pumpa')}${F('note','Poznámka')}`,'Další údaje – litry, km, pumpa')}`;
+  else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${D}${more(F('note','Za co'),'Poznámka')}`;
+  else if(e.type==='trip')body=`<div class="g2">${F('note','Kam')}${F('km','Km celkem','number','required')}</div><div class="g2">${D}<label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label></div><div class="calc" id="calc"></div>${more(`<div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}`,'Sazby')}`;
+  else body=`<label class="f"><span>Kategorie</span><select name="cat">${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${more(F('place','Obchod'),'Obchod')}`;
+  p.innerHTML=`<h3>${isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||e.scanned)?`<div class="types">${Object.entries(TYPES).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
   $('sheet').classList.add('on');
   const frm=$('frm');
   if(matchMedia('(hover:hover) and (min-width:1000px)').matches)setTimeout(()=>frm.querySelector('input,select')?.focus(),30);
@@ -442,7 +445,7 @@ document.addEventListener('click',ev=>{
   const tb=ev.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;render();scrollTo(0,0);return}
   const it=ev.target.closest('.it');if(it){const e=S.entries.find(x=>x.id===it.dataset.id);if(e)openForm(e.type,e);return}
   const id=ev.target.id;
-  if(ev.target.closest('#fab'))openForm(S.tab==='home'?'fuel':S.tab);
+  if(ev.target.closest('#fab'))openForm(S.tab==='home'?'fuel':S.tab,null,S.tab!=='home');
   else if(ev.target.closest('#cam'))camMenu();
   else if(id==='expJson')offer(CAR.slug+'-zaloha-'+today()+'.json',JSON.stringify({app:'kniha-auta',exported:today(),settings:S.settings,entries:S.entries,dead:S.dead},null,1));
   else if(id==='expCsv')offer(CAR.slug+'-'+today()+'.csv',csv());
@@ -450,11 +453,12 @@ document.addEventListener('click',ev=>{
   else if(id==='setBtn')settingsForm();
   else if(id==='connBtn')connForm();
   else if(id==='syncBtn')sync(true);
-  else if(id==='odoBtn')openForm('odo');
+  else if(ev.target.closest('#odoBtn'))openForm('odo',null,true);
+  else if(id==='odoEdit'){const lo=lastOdo();if(lo)openForm(lo.type,lo)}
   else if(ev.target===$('sheet'))close();
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){close();return}
-  if((ev.key==='n'||ev.key==='N')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!$('sheet').classList.contains('on')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){ev.preventDefault();openForm(S.tab==='home'?'fuel':S.tab)}});
+  if((ev.key==='n'||ev.key==='N')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!$('sheet').classList.contains('on')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){ev.preventDefault();openForm(S.tab==='home'?'fuel':S.tab,null,S.tab!=='home')}});
 $('year').onchange=ev=>{S.year=+ev.target.value;render()};
 $('importFile').onchange=ev=>{const f=ev.target.files[0];if(f)importJSON(f);ev.target.value=''};
 for(const id of ['camFile','galFile'])$(id).onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)photo(f)};
