@@ -16,7 +16,8 @@ Mobilní webová aplikace (PWA) pro evidenci nákladů na auto:
 
 - **Nafta**: částka, litry, tachometr, místo → cena za litr a orientační spotřeba
 - **Provoz**: pojištění, servis, pneumatiky, dálniční známka, STK, mytí, parkování
-- **Doplňky**: Webasto, výbava, elektronika, nosiče, spaní v autě
+- **Provoz** zahrnuje i doplňky (Webasto, výbava, elektronika, nosiče, spaní v autě)
+- **Opravy**: servis, opravy, náhradní díly, olej a kapaliny
 - **Spolujízda**: příspěvky od spolujezdců, součet za každého
 - **Služebky**: km × spotřeba × cena nafty + km × amortizace, stav čeká / proplaceno
 - **Účtenky**: u tankování, provozu a doplňků vyfotíš nebo vybereš účtenku. Fotka se při synchronizaci

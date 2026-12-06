@@ -184,3 +184,15 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .fab{right:calc(max(16px,calc(50% - 364px)) + 162px)}
 .cam{right:calc(max(16px,calc(50% - 364px)) + 234px)}
 @media(min-width:1000px){.odob{right:40px;width:180px;min-width:180px}.fab{right:232px}.cam{right:414px}}
+/* graf výdajů – jedna barva, aktuální měsíc zvýrazněn, ťuknutí ukáže částku */
+.chd{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.chd h2{margin:0}.chd .num{font-size:20px;color:var(--ink)}
+.bars{gap:6px}
+.bar{border:0;background:none;padding:0;cursor:pointer;align-items:center}
+.bar i{width:72%;max-width:28px;border-radius:6px 6px 2px 2px;background:var(--cam);opacity:.55;transition:opacity .15s}
+.bar.cur i,.bar.sel i,.bar:hover i{opacity:1}
+.bar.sel i{background:var(--cor)}
+.plot em{border-top:1px solid var(--line);opacity:.6}
+.plot em:first-child{opacity:1}
+.mlab{gap:6px;font-size:11px}.mlab .cur{color:var(--ink);font-weight:600}
+.yax{font-size:11px}
