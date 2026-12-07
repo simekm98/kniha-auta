@@ -439,7 +439,9 @@ async function ocrReceipt(src){
   const r2=parseReceipt(await ocr(await prep(src,'gray').catch(()=>src)));
   if(!r1)return r2;
   for(const k of ['amount','date','liters','place','note'])if(!r1[k]&&r2[k])r1[k]=r2[k];
-  if(r1.type==='run'&&r1.cat==='Jiné'&&!(r2.type==='run'&&r2.cat==='Jiné')){r1.type=r2.type;r1.cat=r2.cat;if(r2.note)r1.note=r2.note}
+  if(r2.place&&r2.place.length>(r1.place||'').length&&r2.place.startsWith(r1.place||''))r1.place=r2.place;
+  if(r2.type==='fuel'&&r1.type!=='fuel'){r1.type='fuel';r1.note='';delete r1.cat}
+  else if(r1.type==='run'&&r1.cat==='Jiné'&&!(r2.type==='run'&&r2.cat==='Jiné')){r1.type=r2.type;r1.cat=r2.cat;if(r2.note)r1.note=r2.note}
   return r1;
 }
 const plain=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -460,8 +462,8 @@ const RULES=[
   ['rep','Oprava',/oprav|vymen|porouch|odtah|klempir|lakyrn|karos/],
   ['rep','Servis',/servis|prohlid|diagnost|prace|mechanik|geometri/],
 ];
-const FUEL_W=/nafta|diesel|natural ?9|benzin\b|\bba ?9[58]\b|\bn ?95\b|\blpg\b|\bcng\b|verva|efecta|maxx ?motion|v-?power|evo ?diesel|motorova naf/;
-const BRANDS=[['Shell',/shell/],['OMV',/\bomv\b/],['MOL',/\bmol\b/],['Benzina Orlen',/benzina|orlen/],['EuroOil',/euro ?oil/],['Robin Oil',/robin ?oil/],['Tank ONO',/tank ?ono|\bono\b/],['Globus',/globus/],['Makro',/makro/],['Tesco',/tesco/],['Kaufland',/kaufland/],['Lukoil',/lukoil/],['Prim',/\bprim\b/],['Total',/totalenergies|\btotal\b/],['Agip',/agip|\beni\b/],['Avia',/\bavia\b/]];
+const FUEL_W=/nafta|diesel|d[il1]esel|eselbez|bez ?bio|natural ?9|benzin\b|\bba ?9[58]\b|\bn ?95\b|\blpg\b|\bcng\b|verva|efecta|maxx ?mot|v-?power|evo ?diesel|motorova naf/;
+const BRANDS=[['Shell',/shell/],['OMV',/\bomv\b|mystation/],['ČEPRO',/[cč]epro/],['MOL',/\bmol\b/],['Benzina Orlen',/benzina|orlen/],['EuroOil',/euro ?oil/],['Robin Oil',/robin ?oil/],['Tank ONO',/tank ?ono|\bono\b/],['Globus',/globus/],['Makro',/makro/],['Tesco',/tesco/],['Kaufland',/kaufland/],['Lukoil',/lukoil/],['Prim',/\bprim\b/],['Total',/totalenergies|\btotal\b/],['Agip',/agip|\beni\b/],['Avia',/\bavia\b/]];
 function parseReceipt(raw){
   const edge=/^(?:[^\p{L}\d]+|(?![lL])\p{L}[^\p{L}\d\s]*)\s+|\s+(?:[^\p{L}\d]+|(?![lL])\p{L}[^\p{L}\d\s]*)$/u; // šum z okrajů fotky
   const cleanL=x=>{x=x.trim();for(let k=0;k<4;k++){const y=x.replace(edge,'').trim();if(y===x)break;x=y}return x};
@@ -469,7 +471,7 @@ function parseReceipt(raw){
   const money=t=>[...String(t).replace(/\d{1,2}\s?[.,\/-]\s?\d{1,2}\s?[.,\/-]\s?\d{2,4}|\d{1,2}:\d{2}(:\d{2})?/g,' ').matchAll(/(\d{1,3}(?:[ .]\d{3})+|\d+)\s?[,.]\s?(\d{2}|-{1,2})(?![\d%])/g)].map(m=>+(m[1].replace(/[ .]/g,'')+'.'+(/\d/.test(m[2])?m[2]:'00'))).filter(x=>x>0&&x<500000);
   // částka: řádky „celkem / k úhradě / zaplaceno…“, jinak největší částka
   // částka: celková suma se na účtence obvykle opakuje (položka, celkem, platba) a stojí u „celkem / k úhradě / kartou…“
-  const KW=/c[e3][l1i|]k[e3][mn]|celk\.|k uhrad|uhrad|zaplac|suma|total|soucet|platb|kart[au]|kartou|hotov|placeno|k placeni|visa|mastercard|maestro/;
+  const KW=/c[e3][l1i|]k[e3][mn]|celk\.|k uhrad|uhrad|zaplac|suma|total|soucet|platb|kart[au]|kartou|hotov|placeno|k placeni|visa|mastercard|maestro|\bcard\b/;
   const NOT=/dph|zaklad|sazba|%|\bic|\bdic|vraceno|vratit|zbyva/;
   const lmo=pl.map(t=>NOT.test(t)?[]:money(t));
   const cnt={};lmo.flat().forEach(v=>cnt[v]=(cnt[v]||0)+1);
@@ -487,20 +489,38 @@ function parseReceipt(raw){
       if(!iso){const cy=String(new Date().getFullYear());const ds=+d>31&&d.length===2?['0'+d[1]]:[d],ys=y.length===4?[y,'20'+y.slice(2),cy]:[y];
         for(const dd of ds){for(const yy of ys){iso=okDate(yy,mo,dd);if(iso)break}if(iso)break}p-=.5}
       if(iso)cand.push({iso,pri:p,i})}
-    for(const m of u.matchAll(/(20\d{2})-(\d{1,2})-(\d{1,2})(?!\d)/g)){const iso=okDate(m[1],m[2],m[3]);if(iso)cand.push({iso,pri,i})}});
+    for(const m of u.matchAll(/(?<!\d)(\d{1,2})\s{1,2}(\d{1,2})\s?\.\s?(20\d{2})(?!\d)/g)){const iso=okDate(m[3],m[2],m[1]);if(iso)cand.push({iso,pri:pri-.2,i})}
+    for(const m of u.matchAll(/(?<!\d)(20\d{2})[-. ](\d{1,2})[-. ](\d{1,2})(?!\d)/g)){const iso=okDate(m[1],m[2],m[3]);if(iso)cand.push({iso,pri:pri-.3,i})}});
   if(cand.length)date=cand.sort((a,b)=>b.pri-a.pri||a.i-b.i)[0].iso;
   // litry
   let liters=0;const lm=all.match(/(\d{1,3}[,.]\d{1,3})\s?(?:l|ltr|litr\w*)\b/);if(lm)liters=num(lm[1]);
   if(!liters&&amount){for(const m of all.matchAll(/(\d{3,5})\s?(?:[l1i|]\b|ltr)?\s?[x×*]\s?(\d{2}[,.]\d{1,2})/g)){const pr=num(m[2]);for(const d of [2,3]){const L=+(m[1].slice(0,-d)+'.'+m[1].slice(-d));if(L>0&&Math.abs(L*pr-amount)/amount<.03){liters=L;break}}if(liters)break}}
   if(!liters){const xm=all.match(/(\d{1,3}[,.]\d{2,3})\s?(?:[l1i|]\b|ltr)?\s?[x×*]\s?(\d{2}[,.]\d{1,2})/);if(xm&&num(xm[2])>=20&&num(xm[2])<=70)liters=num(xm[1])}
   if(liters>150)liters=0;
+  // řádek „litry  cena/l  celkem“ (a × b ≈ c) – typické pro čerpací stanice
+  let fuelLine=false;
+  for(const t of pl){const ns=[...t.matchAll(/(?<![\d.,])(\d{1,4}[.,]\d{2,3})(?![\d])/g)].map(m=>num(m[1]));
+    for(let k=0;k+2<ns.length;k++){const [a,b,c]=ns.slice(k,k+3);if(a>0&&a<150&&b>=20&&b<=70&&Math.abs(a*b-c)/c<.01){fuelLine=true;if(!liters)liters=a;if(!amount||Math.abs(amount-c)/c>.01)amount=c;break}}
+    if(fuelLine)break}
+  if(!liters&&amount){const dm=all.match(/(?:diesel|nafta|natural|benzin|motion)\D{0,6}?(?:\bl|\b1|ltr)\s?:\s*(\d{1,3}[,.]\d{2,3})/);if(dm){const L=num(dm[1]),pr=amount/L;if(pr>=20&&pr<=70)liters=L}}
+  // kontrola částky: litry × cena/l
+  if(!fuelLine&&liters){const pm=all.match(/[x×*]\s?(\d{2}[,.]\d{1,2})/);const pr=pm?num(pm[1]):0;
+    if(pr>=20&&pr<=70){const exp=liters*pr;if(!amount||Math.abs(amount-exp)/exp>.01){const all$=pl.flatMap(t=>money(t));const v=all$.find(x=>Math.abs(x-exp)/exp<.01);if(v)amount=v}}}
   const brand=BRANDS.find(([,r])=>r.test(all));
-  const shop=brand?brand[0]:(lines.find(x=>/[a-zá-ž]{3}/i.test(x)&&!/\b(i[cč]o?|di[cč]|doklad|[uú][cč]tenk|faktur|tel|www|datum|pokladn)\b/i.test(x))||'').replace(/[^\p{L}\d .,&\-]/gu,'').replace(/\s{2,}/g,' ').trim().slice(0,40);
-  const cm=lines.join('\n').match(/(?<!\d)\d{3}\s?\d{2}\s+([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][\p{L}]+(?:[ -][\p{L}]+){0,2})/u);
-  const city=cm?cm[1].replace(/\s+(?:\d.*)?$/,'').trim():'';
+  const cleanS=s=>s.replace(/[^\p{L}\d .,&\-]/gu,'').replace(/\s{2,}/g,' ').trim();
+  const sane=s=>{const w=s.split(' ');return/\p{L}{4}/u.test(s)&&w.filter(x=>x.length<3).length<=w.length/3};
+  const legal=lines.find(x=>/\b(s\.?\s?r\.?\s?o|a\.\s?s|spol|k\.\s?s|v\.\s?o\.\s?s)\b\.?/i.test(x));
+  const legalN=legal?cleanS(legal.replace(/[,\s]*\b(s\.?\s?r\.?\s?o|a\.\s?s|spol|k\.\s?s|v\.\s?o\.\s?s)\b.*$/i,'')):'';
+  const first=cleanS(lines.find(x=>/[a-zá-ž]{3}/i.test(x)&&!/\b(i[cč]o?|di[cč]|doklad|[uú][cč]tenk|faktur|tel|www|datum|pokladn)\b/i.test(x))||'');
+  const shop=(brand?brand[0]:legalN&&sane(legalN)?legalN:sane(first)?first:'').slice(0,40);
+  // město: řádek čerpací stanice „ČS 403 - Brno, Lesná“, jinak PSČ (bývá ale sídlo firmy)
+  const UP='A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ';
+  const sm=lines.join('\n').match(new RegExp(`(?:^|[\\s(])(?:[cčC(]s|omv|wv)\\.?\\s*(?:omv\\s*)?\\d{2,4}\\s*[-–,]?\\s*([${UP}]\\p{L}+(?:[ ,-]+\\p{L}+){0,3})`,'imu'))||(brand?lines.join('\n').match(new RegExp(`(?:^|\\s)\\d{2,4}\\s+([${UP}]\\p{L}{3,})\\s*,`,'mu')):null);
+  let city=sm?sm[1].split(/\s*[,-]\s*/).filter(x=>x.length>2).slice(0,2).join(', '):'';
+  if(!city){const cm=lines.filter(x=>!/s[ií]dlo|praha\s*\d/i.test(x)).join('\n').match(/(?<!\d)\d{3}\s?\d{2}\s+([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][\p{L}]+(?:[ -][\p{L}]+){0,2})/u);city=cm?cm[1].replace(/\s+(?:\d.*)?$/,'').trim():''}
   const place=[shop,city&&!plain(shop).includes(plain(city))?city:''].filter(Boolean).join(', ').slice(0,60);
-  const isFuel=FUEL_W.test(all)||(brand&&liters>0&&/\b(cs|cerpaci)\b|shell|omv|\bmol\b|benzina|orlen|euro ?oil|robin|ono|lukoil|prim|total|agip|avia/.test(brand[0].toLowerCase()+' '+all));
-  if(isFuel&&(liters||FUEL_W.test(all)))return{type:'fuel',amount,date,liters,place,note:''};
+  const isFuel=FUEL_W.test(all)||fuelLine||(brand&&liters>0&&/\b(cs|cerpaci)\b|shell|omv|\bmol\b|benzina|orlen|euro ?oil|robin|ono|lukoil|prim|total|agip|avia/.test(brand[0].toLowerCase()+' '+all));
+  if(isFuel&&(liters||fuelLine||FUEL_W.test(all)))return{type:'fuel',amount,date,liters,place,note:''};
   let bi=-1,bv=-1,brule=null;
   pl.forEach((t,i)=>{const rule=RULES.find(([,,re])=>re.test(t));if(!rule)return;const v=Math.max(0,...money(t));if(v>bv){bv=v;bi=i;brule=rule}});
   if(brule){const [type,cat]=brule,i=bi;return{type,cat,amount,date,place,note:lines[i].replace(/[^\p{L}\d .,\-/]/gu,'').replace(/\s*\d{1,3}(?:[ .]\d{3})*[,.]\d{2}.*$/,'').trim().slice(0,40)}}
