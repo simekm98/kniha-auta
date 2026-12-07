@@ -370,8 +370,8 @@ async function photo(file){
   let blob;try{blob=await pr}catch(_){toast('Fotku nejde otevřít');return}
   const open=$('sheet').classList.contains('on')&&$('rc');
   if(wasOpen&&!open)return; // formulář mezitím zavřen
-  if(open){formImg=blob;formRcDrop=false;$('rc').redraw();if(canScan&&!$('del'))scan(blob,true);return}
-  if(canScan){scan(blob,false);return}
+  if(open){formImg=blob;formRcDrop=false;$('rc').redraw();if(canScan&&!$('del'))scan(blob,true,file);return}
+  if(canScan){scan(blob,false,file);return}
   openForm(SCAN_TYPES.includes(S.tab)?S.tab:'fuel');formImg=blob;$('rc')?.redraw();
 }
 async function askGemini(prompt,blob){
@@ -387,9 +387,60 @@ let ocrWorker=null;
 function ocr(blob){
   if(!ocrWorker)ocrWorker=(async()=>{
     if(!window.Tesseract)await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=ok;sc.onerror=()=>no(Object.assign(new Error('ocr load'),{code:'ocr_load'}));document.head.appendChild(sc)});
-    return Tesseract.createWorker('ces');
+    const w=await Tesseract.createWorker('ces');
+    await w.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'}); // účtenka = jeden sloupec řádků
+    return w;
   })().catch(err=>{ocrWorker=null;throw err});
   return ocrWorker.then(w=>w.recognize(blob)).then(r=>r.data.text||'');
+}
+/* úprava fotky před čtením: větší rozlišení, šedá, odstranění stínů (adaptivní práh) nebo jen kontrast */
+async function prep(src,mode){
+  const u=URL.createObjectURL(src);
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u}).finally(()=>URL.revokeObjectURL(u));
+  // 1) najít účtenku (světlý papír na tmavším pozadí) na zmenšeném náhledu a oříznout
+  let sx=0,sy=0,sw=im.naturalWidth,sh=im.naturalHeight;
+  {const q=Math.min(1,500/Math.max(sw,sh)),tw=Math.round(sw*q),th=Math.round(sh*q),t=document.createElement('canvas');t.width=tw;t.height=th;
+    const tx=t.getContext('2d',{willReadFrequently:true});tx.drawImage(im,0,0,tw,th);const td=tx.getImageData(0,0,tw,th).data;
+    const gg=new Uint8Array(tw*th),hist=new Uint32Array(256);for(let i=0;i<tw*th;i++){gg[i]=(td[i*4]*77+td[i*4+1]*150+td[i*4+2]*29)>>8;hist[gg[i]]++}
+    let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sB=0,wB=0,best=0,T=128;const tot=tw*th;
+    for(let i=0;i<256;i++){wB+=hist[i];if(!wB)continue;const wF=tot-wB;if(!wF)break;sB+=i*hist[i];const mB=sB/wB,mF=(sum-sB)/wF,v=wB*wF*(mB-mF)**2;if(v>best){best=v;T=i}}
+    const rows=new Float32Array(th);for(let y=0;y<th;y++){let n=0;for(let xx=0;xx<tw;xx++)n+=gg[y*tw+xx]>T;rows[y]=n/tw}
+    const rmax=Math.max(...rows);let y0=rows.findIndex(v=>v>rmax*.5),y1=th-1-[...rows].reverse().findIndex(v=>v>rmax*.5);
+    const cols=new Float32Array(tw);for(let xx=0;xx<tw;xx++){let n=0;for(let y=y0;y<=y1;y++)n+=gg[y*tw+xx]>T;cols[xx]=n/(y1-y0+1)}
+    const cmax=Math.max(...cols);let x0=cols.findIndex(v=>v>cmax*.5),x1=tw-1-[...cols].reverse().findIndex(v=>v>cmax*.5);
+    const area=(x1-x0+1)*(y1-y0+1)/(tw*th);
+    if(x0>=0&&y0>=0&&area>.04&&area<.85){const pad=.03*Math.max(tw,th);sx=Math.max(0,(x0-pad)/q);sy=Math.max(0,(y0-pad)/q);sw=Math.min(im.naturalWidth-sx,(x1-x0+2*pad)/q);sh=Math.min(im.naturalHeight-sy,(y1-y0+2*pad)/q)}}
+  // 2) rozlišení: užší strana ~2000 px, max ~7 Mpx
+  const w=sw,h=sh,k=Math.min(2.5,2000/Math.min(w,h),Math.sqrt(7e6/(w*h)));
+  const W=Math.round(w*k),H=Math.round(h*k),c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,sx,sy,sw,sh,0,0,W,H);
+  const d=x.getImageData(0,0,W,H),p=d.data,n=W*H,g=new Uint8ClampedArray(n);
+  for(let i=0,j=0;i<n;i++,j+=4)g[i]=(p[j]*77+p[j+1]*150+p[j+2]*29)>>8;
+  if(mode==='bin'){ // Bradley: pixel tmavší než okolí o 15 % = písmo
+    const I=new Uint32Array((W+1)*(H+1));
+    for(let y=0;y<H;y++){let row=0;for(let xx=0;xx<W;xx++){row+=g[y*W+xx];I[(y+1)*(W+1)+xx+1]=I[y*(W+1)+xx+1]+row}}
+    const r=Math.max(8,Math.round(Math.min(W,H)/24));
+    for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);
+      for(let xx=0;xx<W;xx++){const x0=Math.max(0,xx-r),x1=Math.min(W,xx+r+1),cnt=(y1-y0)*(x1-x0);
+        const sum=I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0];
+        const v=g[y*W+xx]*cnt<sum*.85?0:255,j=(y*W+xx)*4;p[j]=p[j+1]=p[j+2]=v}}
+  }else{ // roztažení kontrastu 2–98 %
+    const hist=new Uint32Array(256);for(let i=0;i<n;i++)hist[g[i]]++;
+    let lo=0,hi=255,a=0;while(a+hist[lo]<n*.02)a+=hist[lo++];a=0;while(a+hist[hi]<n*.02)a+=hist[hi--];const sc=255/Math.max(1,hi-lo);
+    for(let i=0,j=0;i<n;i++,j+=4)p[j]=p[j+1]=p[j+2]=(g[i]-lo)*sc;
+  }
+  x.putImageData(d,0,0);
+  return new Promise(ok=>c.toBlob(ok,'image/png'));
+}
+async function ocrReceipt(src){
+  let r1;try{r1=parseReceipt(await ocr(await prep(src,'bin')))}catch(e){if(e?.code==='ocr_load')throw e;r1=null}
+  if(r1&&r1.amount&&r1.date)return r1;
+  toast('Čtu účtenku ještě jednou…',60000);
+  const r2=parseReceipt(await ocr(await prep(src,'gray').catch(()=>src)));
+  if(!r1)return r2;
+  for(const k of ['amount','date','liters','place','note'])if(!r1[k]&&r2[k])r1[k]=r2[k];
+  if(r1.type==='run'&&r1.cat==='Jiné'&&!(r2.type==='run'&&r2.cat==='Jiné')){r1.type=r2.type;r1.cat=r2.cat;if(r2.note)r1.note=r2.note}
+  return r1;
 }
 const plain=t=>String(t).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 const RULES=[
@@ -412,23 +463,35 @@ const RULES=[
 const FUEL_W=/nafta|diesel|natural ?9|benzin\b|\bba ?9[58]\b|\bn ?95\b|\blpg\b|\bcng\b|verva|efecta|maxx ?motion|v-?power|evo ?diesel|motorova naf/;
 const BRANDS=[['Shell',/shell/],['OMV',/\bomv\b/],['MOL',/\bmol\b/],['Benzina Orlen',/benzina|orlen/],['EuroOil',/euro ?oil/],['Robin Oil',/robin ?oil/],['Tank ONO',/tank ?ono|\bono\b/],['Globus',/globus/],['Makro',/makro/],['Tesco',/tesco/],['Kaufland',/kaufland/],['Lukoil',/lukoil/],['Prim',/\bprim\b/],['Total',/totalenergies|\btotal\b/],['Agip',/agip|\beni\b/],['Avia',/\bavia\b/]];
 function parseReceipt(raw){
-  const lines=String(raw).split(/\r?\n/).map(x=>x.trim()).filter(Boolean),pl=lines.map(plain),all=pl.join('\n');
-  const money=t=>[...t.matchAll(/(\d{1,3}(?:[ .]\d{3})+|\d+)\s?[,.]\s?(\d{2})(?![\d%])/g)].map(m=>+(m[1].replace(/[ .]/g,'')+'.'+m[2])).filter(x=>x>0&&x<500000);
+  const edge=/^(?:[^\p{L}\d]+|(?![lL])\p{L}[^\p{L}\d\s]*)\s+|\s+(?:[^\p{L}\d]+|(?![lL])\p{L}[^\p{L}\d\s]*)$/u; // šum z okrajů fotky
+  const cleanL=x=>{x=x.trim();for(let k=0;k<4;k++){const y=x.replace(edge,'').trim();if(y===x)break;x=y}return x};
+  const lines=String(raw).split(/\r?\n/).map(cleanL).filter(Boolean),pl=lines.map(plain),all=pl.join('\n');
+  const money=t=>[...String(t).replace(/\d{1,2}\s?[.,\/-]\s?\d{1,2}\s?[.,\/-]\s?\d{2,4}|\d{1,2}:\d{2}(:\d{2})?/g,' ').matchAll(/(\d{1,3}(?:[ .]\d{3})+|\d+)\s?[,.]\s?(\d{2}|-{1,2})(?![\d%])/g)].map(m=>+(m[1].replace(/[ .]/g,'')+'.'+(/\d/.test(m[2])?m[2]:'00'))).filter(x=>x>0&&x<500000);
   // částka: řádky „celkem / k úhradě / zaplaceno…“, jinak největší částka
-  let amount=0;
-  pl.forEach((t,i)=>{if(/celkem|celk\.|k uhrad|uhrad|zaplac|suma|total|soucet|platb|karta|kartou|hotov|placeno|k placeni/.test(t)&&!/bez dph|zaklad|dph \d|sazba/.test(t)){
-    const v=money(t).concat(money(pl[i+1]||''));if(v.length)amount=Math.max(amount,...v)}});
-  if(!amount){const v=money(all);if(v.length)amount=Math.max(...v)}
+  // částka: celková suma se na účtence obvykle opakuje (položka, celkem, platba) a stojí u „celkem / k úhradě / kartou…“
+  const KW=/c[e3][l1i|]k[e3][mn]|celk\.|k uhrad|uhrad|zaplac|suma|total|soucet|platb|kart[au]|kartou|hotov|placeno|k placeni|visa|mastercard|maestro/;
+  const NOT=/dph|zaklad|sazba|%|\bic|\bdic|vraceno|vratit|zbyva/;
+  const lmo=pl.map(t=>NOT.test(t)?[]:money(t));
+  const cnt={};lmo.flat().forEach(v=>cnt[v]=(cnt[v]||0)+1);
+  const rep=Object.keys(cnt).filter(v=>cnt[v]>1).map(Number);
+  const kw=[];pl.forEach((t,i)=>{if(KW.test(t)&&!/bez dph|zaklad/.test(t))for(const j of [i,i+1,i-1,i+2])if(lmo[j]?.length){kw.push(...lmo[j]);break}});
+  let amount=Math.max(0,...rep,...kw);if(amount<10)amount=0;
+  if(!amount){const v=lmo.flat();if(v.length)amount=Math.max(...v)}
   // datum – přednost mají řádky „datum / dne / vystaveno…“
   let date='';const now=Date.now(),cand=[];
   const okDate=(y,mo,d)=>{y=+y;mo=+mo;d=+d;if(y<100)y+=2000;if(d<1||d>31||mo<1||mo>12)return'';const iso=`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`;const ts=Date.parse(iso);return ts&&ts<=now+864e5&&ts>now-3*365*864e5?iso:''};
   pl.forEach((t,i)=>{const pri=/datum|dne|vystav|uskut|prodej|cas|zdan/.test(t)?1:0;
     const u=t.replace(/(?<=\d)[o](?=\d)/g,'0');
-    for(const m of u.matchAll(/(?<!\d)(\d{1,2})\s{0,2}[.,\/-]\s{0,2}(\d{1,2})\s{0,2}[.,\/-]\s{0,2}(20\d{2}|\d{2}(?!\d))/g)){const iso=okDate(m[3],m[2],m[1]);if(iso)cand.push({iso,pri,i})}
+    for(const m of u.matchAll(/(?<!\d)(\d{1,2})\s{0,2}[.,\/-]\s{0,2}(\d{1,2})\s{0,2}[.,\/-]\s{0,2}(\d{4}|\d{2}(?!\d))/g)){
+      let [,d,mo,y]=m,iso=okDate(y,mo,d),p=pri;
+      if(!iso){const cy=String(new Date().getFullYear());const ds=+d>31&&d.length===2?['0'+d[1]]:[d],ys=y.length===4?[y,'20'+y.slice(2),cy]:[y];
+        for(const dd of ds){for(const yy of ys){iso=okDate(yy,mo,dd);if(iso)break}if(iso)break}p-=.5}
+      if(iso)cand.push({iso,pri:p,i})}
     for(const m of u.matchAll(/(20\d{2})-(\d{1,2})-(\d{1,2})(?!\d)/g)){const iso=okDate(m[1],m[2],m[3]);if(iso)cand.push({iso,pri,i})}});
   if(cand.length)date=cand.sort((a,b)=>b.pri-a.pri||a.i-b.i)[0].iso;
   // litry
   let liters=0;const lm=all.match(/(\d{1,3}[,.]\d{1,3})\s?(?:l|ltr|litr\w*)\b/);if(lm)liters=num(lm[1]);
+  if(!liters&&amount){for(const m of all.matchAll(/(\d{3,5})\s?(?:[l1i|]\b|ltr)?\s?[x×*]\s?(\d{2}[,.]\d{1,2})/g)){const pr=num(m[2]);for(const d of [2,3]){const L=+(m[1].slice(0,-d)+'.'+m[1].slice(-d));if(L>0&&Math.abs(L*pr-amount)/amount<.03){liters=L;break}}if(liters)break}}
   if(!liters){const xm=all.match(/(\d{1,3}[,.]\d{2,3})\s?(?:[l1i|]\b|ltr)?\s?[x×*]\s?(\d{2}[,.]\d{1,2})/);if(xm&&num(xm[2])>=20&&num(xm[2])<=70)liters=num(xm[1])}
   if(liters>150)liters=0;
   const brand=BRANDS.find(([,r])=>r.test(all));
@@ -438,10 +501,13 @@ function parseReceipt(raw){
   const place=[shop,city&&!plain(shop).includes(plain(city))?city:''].filter(Boolean).join(', ').slice(0,60);
   const isFuel=FUEL_W.test(all)||(brand&&liters>0&&/\b(cs|cerpaci)\b|shell|omv|\bmol\b|benzina|orlen|euro ?oil|robin|ono|lukoil|prim|total|agip|avia/.test(brand[0].toLowerCase()+' '+all));
   if(isFuel&&(liters||FUEL_W.test(all)))return{type:'fuel',amount,date,liters,place,note:''};
+  let bi=-1,bv=-1,brule=null;
+  pl.forEach((t,i)=>{const rule=RULES.find(([,,re])=>re.test(t));if(!rule)return;const v=Math.max(0,...money(t));if(v>bv){bv=v;bi=i;brule=rule}});
+  if(brule){const [type,cat]=brule,i=bi;return{type,cat,amount,date,place,note:lines[i].replace(/[^\p{L}\d .,\-/]/gu,'').replace(/\s*\d{1,3}(?:[ .]\d{3})*[,.]\d{2}.*$/,'').trim().slice(0,40)}}
   for(const [type,cat,re] of RULES){let i=pl.findIndex(t=>re.test(t)&&money(t).length);if(i<0)i=pl.findIndex(t=>re.test(t));if(i>=0)return{type,cat,amount,date,place,note:lines[i].replace(/[^\p{L}\d .,\-/]/gu,'').replace(/\s*\d{1,3}(?:[ .]\d{3})*[,.]\d{2}.*$/,'').trim().slice(0,40)}}
   return{type:'run',cat:'Jiné',amount,date,place,note:''};
 }
-async function scan(blob,inForm){
+async function scan(blob,inForm,file){
   if(!canScan||scanning)return;scanning=true;
   let r=null,err=null;
   if(L.geminiKey){toast('Čtu účtenku…',30000);
@@ -455,7 +521,7 @@ Odpověz POUZE jedním JSON objektem:
 Když údaj nejde přečíst, dej null. Datum na českých účtenkách bývá DD.MM.RRRR.`;
     try{r=await askGemini(prompt,blob)}catch(e){err=e}}
   if(!r){toast(window.Tesseract?'Čtu účtenku…':'Čtu účtenku… (poprvé stahuji čtečku, chvíli to trvá)',60000);
-    try{r=parseReceipt(await ocr(blob));err=null}catch(e){err=err||e}}
+    try{r=await ocrReceipt(file||blob);err=null}catch(e){err=err||e}}
   try{
     if(!r)throw err||new Error('x');
     const type=SCAN_TYPES.includes(r?.type)?r.type:'run';
