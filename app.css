@@ -250,3 +250,6 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .rb.rb3{flex-wrap:wrap}
 .rb.rb3 .btn{flex:1 1 30%;min-width:0;padding-left:6px;padding-right:6px}
 @media(max-width:999px){nav.tabs button{font-size:10.5px}}
+#spzSlot{display:flex}
+.top h1 .spz{min-height:34px;margin-left:4px}
+.top h1 .spz b{font-size:19px}

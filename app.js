@@ -4,7 +4,7 @@ const CAR=window.CAR;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.body.insertAdjacentHTML('afterbegin',`<header class="top">
   <img class="car" src="car.png" alt="">
-  <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
+  <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span><span id="spzSlot"></span></h1><select id="year" aria-label="Rok"></select></div>
   <div class="ids" id="ids"></div>
   <div class="hero">
     <div class="big num" id="net">0 Kč</div>
@@ -689,17 +689,25 @@ function idsHTML(){
   let cls='',txt='Známka –';
   if(vt){const days=Math.round((Date.parse(vt+'T12:00')-Date.parse(today()+'T12:00'))/864e5);
     cls=days<0?' bad':days<=30?' warn':'';txt=days<0?'Propadlá '+dmy(vt):'do '+dmy(vt)}
-  $('ids').innerHTML=`<button class="spz" id="spzBtn" aria-label="SPZ ${esc(spz)}" title="Upravit SPZ"><i>CZ</i><b>${esc(spz||'SPZ')}</b></button><button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="#1f6fbf" stroke="#fff" stroke-width="1.3"/><path d="M4 8h16" stroke="#fff" stroke-width="1.8"/><path d="M5.5 8v2.5M18.5 8v2.5" stroke="#fff" stroke-width="1.5"/><path d="M10.6 10.5 8 20.5M13.4 10.5 16 20.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 12v1.6M12 15.4v1.8M12 19v1.5" stroke="#fff" stroke-width="1.1"/></svg><span><small>Dálniční známka</small>${txt}</span></button>`;
+  $('spzSlot').innerHTML=`<button class="spz" id="spzBtn" aria-label="SPZ ${esc(spz)}" title="Upravit SPZ"><i>CZ</i><b>${esc(spz||'SPZ')}</b></button>`;
+  $('ids').innerHTML=`<button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="#1f6fbf" stroke="#fff" stroke-width="1.3"/><path d="M4 8h16" stroke="#fff" stroke-width="1.8"/><path d="M5.5 8v2.5M18.5 8v2.5" stroke="#fff" stroke-width="1.5"/><path d="M10.6 10.5 8 20.5M13.4 10.5 16 20.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 12v1.6M12 15.4v1.8M12 19v1.5" stroke="#fff" stroke-width="1.1"/></svg><span><small>Dálniční známka</small>${txt}</span></button>`;
 }
-function idsForm(){
-  const p=$('panel'),s=S.settings,a=vigAuto();
-  p.innerHTML=`<h3>SPZ a dálniční známka</h3><form id="idf"><label class="f"><span>SPZ</span><input name="spz" autocomplete="off" autocapitalize="characters" maxlength="10" value="${esc(s.spz||'')}" placeholder="např. 7B2 1234"></label>
-  <label class="f"><span>Dálniční známka platí do</span><input name="vig" type="date" value="${esc(vigTo())}"></label>
-  <p class="note">${a?`Podle poslední platby za známku platí do ${dmy(a)}. Roční e-známka platí 365 dní od zvoleného začátku – pokud jsi zvolil jiný den, oprav datum.`:'Datum se doplní samo, až zapíšeš platbu v kategorii Provoz → Dálniční známka. Můžeš ho zadat i ručně.'}</p>
+function spzForm(){
+  const p=$('panel');
+  p.innerHTML=`<h3>SPZ</h3><form id="idf"><label class="f"><span>Registrační značka (SPZ)</span><input name="spz" autocomplete="off" autocapitalize="characters" maxlength="10" value="${esc(S.settings.spz||lastDoc('Technický průkaz')?.num||'')}" placeholder="např. 7B2 1234"></label>
+  <div class="btns"><button class="btn">Uložit</button><button class="btn ghost" type="button" data-close>Zavřít</button></div></form>`;
+  $('sheet').classList.add('on');p.querySelector('[data-close]').onclick=close;setTimeout(()=>p.querySelector('input').focus(),30);
+  $('idf').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+    S.settings={...S.settings,spz:d.spz.trim().toUpperCase().replace(/\s+/g,' ')};close();render();try{await saveSettings();toast('Uloženo')}catch(_){toast('Uložení selhalo')}};
+}
+function vigForm(){
+  const p=$('panel'),a=vigAuto();
+  p.innerHTML=`<h3>Dálniční známka</h3><form id="idf"><label class="f"><span>Platí do</span><input name="vig" type="date" value="${esc(vigTo())}"></label>
+  <p class="note">${a?`Podle uložené známky / platby platí do ${dmy(a)}. `:''}Měsíc před koncem začne známka v horním panelu blikat červeně. Fotku známky a platbu ulož v záložce Doklady → Dálniční známka.</p>
   <div class="btns"><button class="btn">Uložit</button><button class="btn ghost" type="button" data-close>Zavřít</button></div></form>`;
   $('sheet').classList.add('on');p.querySelector('[data-close]').onclick=close;
   $('idf').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
-    S.settings={...S.settings,spz:d.spz.trim().toUpperCase().replace(/\s+/g,' '),vig:d.vig||''};close();render();try{await saveSettings();toast('Uloženo')}catch(_){toast('Uložení selhalo')}};
+    S.settings={...S.settings,vig:d.vig||''};close();render();try{await saveSettings();toast('Uloženo')}catch(_){toast('Uložení selhalo')}};
 }
 
 function connForm(){
@@ -729,7 +737,8 @@ document.addEventListener('click',ev=>{
   else if(id==='impBtn')$('importFile').click();
   else if(id==='setBtn')settingsForm();
   else if(id==='connBtn')connForm();
-  else if(ev.target.closest('#spzBtn,#vigBtn'))idsForm();
+  else if(ev.target.closest('#spzBtn'))spzForm();
+  else if(ev.target.closest('#vigBtn'))vigForm();
   else if(ev.target.closest('.bar')){const b=ev.target.closest('.bar'),on=b.classList.contains('sel');document.querySelectorAll('.bar.sel').forEach(x=>x.classList.remove('sel'));if(!on)b.classList.add('sel');$('chCap').textContent=on?kc(totals(yearEntries()).cost):b.dataset.v}
   else if(id==='syncBtn')sync(true);
   else if(id==='rideBtn')openForm('odo',null,true);
