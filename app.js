@@ -44,7 +44,7 @@ const DOC_KINDS=[
   {n:'Technický průkaz',tile:1,num:'SPZ',ic:'<rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8" cy="11" r="2.2"/><path d="M4.8 16.2c.6-1.7 1.8-2.5 3.2-2.5s2.6.8 3.2 2.5M14 9.5h5M14 12.5h5M14 15.5h3"/>'},
   {n:'Povinné ručení',tile:1,num:'Číslo smlouvy',cost:['run','Pojištění'],valid:1,ic:'<path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.6 12l2.4 2.4 4.4-4.6"/>'},
   {n:'Havarijní pojištění',tile:1,num:'Číslo smlouvy',cost:['run','Pojištění'],valid:1,ic:'<path d="M12 2.8l7.5 3v5.6c0 4.6-3.1 8.4-7.5 9.8-4.4-1.4-7.5-5.2-7.5-9.8V5.8z"/><path d="M8 14.5l.9-2.6c.2-.5.6-.9 1.2-.9h3.8c.6 0 1 .4 1.2.9l.9 2.6v1.8H8zM9.6 16.3v1M14.4 16.3v1"/>'},
-  {n:'Dálniční známka',tile:1,num:'SPZ',cost:['run','Dálniční známka'],valid:1,ic:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M5.5 8h13M7 8v2.3M17 8v2.3M10.7 10.3 8.6 18.5M13.3 10.3l2.1 8.2M12 12v1.4M12 15v1.6"/>'},
+  {n:'Dálniční známka',tile:1,num:'SPZ',cost:['run','Dálniční známka'],valid:1,ic:'<g stroke-width="0"><rect x=".5" y=".5" width="23" height="23" rx="3.5" fill="#00843d"/><rect x="1.7" y="1.7" width="20.6" height="20.6" rx="2.5" fill="none" stroke="#fff" stroke-width="1.1"/><path fill="#fff" d="M8.9 3.4h2.8l.4 17.2H6.2zM12.5 3.4h2.7l2.6 17.2h-5z"/><path fill="#fff" stroke="#00843d" stroke-width=".7" stroke-linejoin="round" d="M3.1 9.3h17.8v1.4h-1.5l-.8 1.6h-1.1l-.6-1.6H6.1l-.6 1.6H4.4l-.8-1.6H3.1z"/></g>'},
   {n:'STK protokol',tile:1,num:'Číslo protokolu',cost:['run','STK / emise'],valid:1,ic:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 13l2.3 2.3 4.7-4.8"/>'},
   {n:'Kupní smlouva',tile:1,num:'Číslo smlouvy',cost:['run','Pořízení auta'],ic:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 16.5c1.2-1.6 2.2-1.6 2.6 0s1.6 1.4 2.6.2 1.6-.6 2.3.3"/>'},
   {n:'Servisní knížka',num:'Číslo',cost:['rep','Servis']},
@@ -703,10 +703,10 @@ function vigAuto(){const dz=S.entries.filter(e=>e.type==='doc'&&e.cat==='Dálni�
 const vigTo=()=>{const a=vigAuto(),m=S.settings.vig||'';return a>m?a:m};
 function idsHTML(){
   const spz=S.settings.spz||lastDoc('Technický průkaz')?.num||'',vt=vigTo();
-  let cls='',txt='Známka –';
+  let cls='',txt='–';
   if(vt){const days=Math.round((Date.parse(vt+'T12:00')-Date.parse(today()+'T12:00'))/864e5);
-    cls=days<0?' bad':days<=30?' warn':'';txt=days<0?'Propadlá '+dmy(vt):'do '+dmy(vt)}
-  $('ids').innerHTML=`<button class="spz" id="spzBtn" aria-label="SPZ ${esc(spz)}" title="Upravit SPZ"><i>CZ</i><b>${esc(spz||'SPZ')}</b></button><button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="#1f6fbf" stroke="#fff" stroke-width="1.3"/><path d="M4 8h16" stroke="#fff" stroke-width="1.8"/><path d="M5.5 8v2.5M18.5 8v2.5" stroke="#fff" stroke-width="1.5"/><path d="M10.6 10.5 8 20.5M13.4 10.5 16 20.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 12v1.6M12 15.4v1.8M12 19v1.5" stroke="#fff" stroke-width="1.1"/></svg><span><small>Dálniční známka</small>${txt}</span></button>`;
+    cls=days<0?' bad':days<=30?' warn':'';txt=days<0?'Propadlá '+dmy(vt):dmy(vt)}
+  $('ids').innerHTML=`<button class="spz" id="spzBtn" aria-label="SPZ ${esc(spz)}" title="Upravit SPZ"><i>CZ</i><b>${esc(spz||'SPZ')}</b></button><button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit" aria-label="Dálniční známka ${txt}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="3.5" fill="#00843d"/><rect x="1.7" y="1.7" width="20.6" height="20.6" rx="2.5" fill="none" stroke="#fff" stroke-width="1.1"/><path fill="#fff" d="M8.9 3.4h2.8l.4 17.2H6.2zM12.5 3.4h2.7l2.6 17.2h-5z"/><path fill="#fff" stroke="#00843d" stroke-width=".7" stroke-linejoin="round" d="M3.1 9.3h17.8v1.4h-1.5l-.8 1.6h-1.1l-.6-1.6H6.1l-.6 1.6H4.4l-.8-1.6H3.1z"/></svg><span>${txt}</span></button>`;
 }
 function spzForm(){
   const p=$('panel');

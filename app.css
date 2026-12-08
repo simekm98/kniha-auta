@@ -250,3 +250,9 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 .rb.rb3{flex-wrap:wrap}
 .rb.rb3 .btn{flex:1 1 30%;min-width:0;padding-left:6px;padding-right:6px}
 @media(max-width:999px){nav.tabs button{font-size:10.5px}}
+/* zjednodušená známka: značka dálnice + datum */
+.vig{background:none;border:0;padding:3px 9px 3px 3px;gap:7px;border-radius:9px;min-height:36px}
+.vig svg{width:28px;height:28px}
+.vig span{font-size:15px;font-weight:600}
+.vig.warn{border:0}
+.vig.bad{background:#d6213d;border:0}
