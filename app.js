@@ -354,15 +354,16 @@ function openForm(type,e,lock){
     let img=formImg;if(!img&&!formRcDrop&&e.rc&&!e.rc.drive)img=await idb.get(e.id).catch(()=>null);
     const isDoc=e.type==='doc';
     const btns=isDoc?`<div class="rb rb3"><button type="button" class="btn ghost" data-ph="cam">📷 Vyfotit</button><button type="button" class="btn ghost" data-ph="gal">🖼 Z galerie</button><button type="button" class="btn ghost" data-ph="doc">📄 Nahrát soubor</button></div>`:`<div class="rb"><button type="button" class="btn ghost" data-ph="cam">📷 Vyfotit účtenku</button><button type="button" class="btn ghost" data-ph="gal">🖼 Z galerie</button></div>`;
-    if(img){formUrl=URL.createObjectURL(img);rcBox.innerHTML=`${img.type==='application/pdf'?'<a class="pdf" href="'+formUrl+'" target="_blank" rel="noopener">PDF</a>':`<img src="${formUrl}" alt="" id="rcImg">`}<div class="t">${isDoc?'Soubor přiložen':'Účtenka přiložena'}<small>${hasToken()||!L.clientId?'Nahraje se na Google Disk při synchronizaci.':'Nahraje se na Google Disk, až synchronizuješ.'}</small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>`}
-    else if(e.rc?.drive&&!formRcDrop)rcBox.innerHTML=`<div class="t">${isDoc?'Soubor je na Google Disku':'Účtenka je na Google Disku'}<small><a href="https://drive.google.com/file/d/${esc(e.rc.drive)}/view" target="_blank" rel="noopener">Otevřít</a></small></div><button type="button" class="btn ghost" data-ph="del">Odebrat</button>${btns}`;
+    rcBox.blob=img||null;
+    if(img){formUrl=URL.createObjectURL(img);rcBox.innerHTML=`${img.type==='application/pdf'?'<a class="pdf" href="'+formUrl+'" target="_blank" rel="noopener">PDF</a>':`<img src="${formUrl}" alt="" id="rcImg">`}<div class="t">${isDoc?'Soubor přiložen':'Účtenka přiložena'}<small>${hasToken()||!L.clientId?'Nahraje se na Google Disk při synchronizaci.':'Nahraje se na Google Disk, až synchronizuješ.'}</small></div>${isDoc?'<button type="button" class="btn" data-ph="dl">⬇ Stáhnout</button>':''}<button type="button" class="btn ghost" data-ph="del">Odebrat</button>`}
+    else if(e.rc?.drive&&!formRcDrop)rcBox.innerHTML=`<div class="t">${isDoc?'Soubor je na Google Disku':'Účtenka je na Google Disku'}<small><a href="https://drive.google.com/file/d/${esc(e.rc.drive)}/view" target="_blank" rel="noopener">Otevřít na Disku</a></small></div>${isDoc?'<button type="button" class="btn" data-ph="dl">⬇ Stáhnout</button>':''}<button type="button" class="btn ghost" data-ph="del">Odebrat</button>${btns}`;
     else if(e.rc&&!formRcDrop)rcBox.innerHTML=`<div class="t">Účtenka čeká na nahrání<small>Fotka je v jiném zařízení – nahraje se, až tam synchronizuješ.</small></div>`;
     else rcBox.innerHTML=btns;
   };
   if(rcBox){rcBox.onclick=ev=>{const b=ev.target.closest('[data-ph]');
       if(ev.target.id==='rcImg'){const z=document.createElement('div');z.className='zoom';z.innerHTML=`<img src="${formUrl}" alt="">`;z.onclick=()=>z.remove();document.body.appendChild(z);return}
       if(!b)return;const k=b.dataset.ph;
-      if(k==='cam')$('camFile').click();else if(k==='gal')$('galFile').click();else if(k==='doc')$('docFile').click();else if(k==='del'){formImg=null;formRcDrop=true;rcDraw()}};
+      if(k==='cam')$('camFile').click();else if(k==='gal')$('galFile').click();else if(k==='doc')$('docFile').click();else if(k==='dl')saveDocFile(e,rcBox.blob);else if(k==='del'){formImg=null;formRcDrop=true;rcDraw()}};
     rcBox.redraw=rcDraw;rcDraw()}
   p.querySelector('[data-close]').onclick=close;
   if(e.type==='doc'){frm.refill=patch=>openForm('doc',{...e,...Object.fromEntries(new FormData(frm)),...patch},lock);
@@ -389,6 +390,17 @@ function openForm(type,e,lock){
   };
 }
 const newEntry=()=>S.tab==='nah'?openForm('friend',null,'nah'):openForm(S.tab==='home'?'fuel':S.tab,null,S.tab!=='home');
+/* stažení dokladu do zařízení */
+async function saveDocFile(e,blob){
+  try{
+    if(!blob){if(!e.rc?.drive)return;toast('Stahuji…',30000);await getToken();blob=await (await gapi('/drive/v3/files/'+encodeURIComponent(e.rc.drive)+'?alt=media')).blob()}
+    const ext=blob.type==='application/pdf'?'pdf':blob.type==='image/png'?'png':'jpg';
+    const name=([e.cat,e.note].filter(Boolean).join(' – ')+(e.date?' ('+e.date+')':'')).replace(/[\\/:*?"<>|]+/g,' ').trim()+'.'+ext;
+    const file=new File([blob],name,{type:blob.type||'application/octet-stream'});
+    if(/iP(hone|ad|od)/.test(navigator.userAgent)&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});toast('Ulož přes „Uložit do Souborů“');return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);toast('Staženo: '+name,3500);
+  }catch(err){if(err?.name==='AbortError'){toast('Zrušeno');return}toast('Stažení se nepodařilo: '+(err.message||'chyba'),4000)}
+}
 function camMenu(){const p=$('panel');
   p.innerHTML=`<h3>Účtenka</h3><p class="note">Údaje se z účtenky vyplní samy.</p><div class="pick"><button class="btn" data-pk="camFile">📷 Vyfotit</button><button class="btn ghost" data-pk="galFile">🖼 Vybrat z galerie</button><button class="btn ghost" data-close>Zrušit</button></div>`;
   $('sheet').classList.add('on');p.querySelector('[data-close]').onclick=close;
