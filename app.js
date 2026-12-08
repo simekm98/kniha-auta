@@ -4,7 +4,7 @@ const CAR=window.CAR;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.body.insertAdjacentHTML('afterbegin',`<header class="top">
   <img class="car" src="car.png" alt="">
-  <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
+  <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Období"></select></div>
   <div class="ids" id="ids"></div>
   <div class="hero">
     <div class="big num" id="net">0 Kč</div>
@@ -192,7 +192,12 @@ async function uploadReceipts(){
 }
 
 /* ---------- views ---------- */
-function yearEntries(){return S.entries.filter(e=>(e.date||'').slice(0,4)===String(S.year))}
+/* období: rok, nebo posledních N měsíců (klouzavě do dneška) */
+const PERS=[['m1','Poslední měsíc'],['m2','Poslední 2 měsíce'],['m6','Posledních 6 měsíců'],['m12','Posledních 12 měsíců']];
+function perStart(){if(!S.per)return'';const d=new Date(today()+'T12:00');d.setMonth(d.getMonth()-(+S.per.slice(1)));d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)}
+const inPer=e=>{const d=e.date||'';return S.per?d>=perStart()&&d<=today():d.slice(0,4)===String(S.year)};
+const perLbl=()=>S.per?PERS.find(x=>x[0]===S.per)[1].toLowerCase():String(S.year);
+function yearEntries(){return S.entries.filter(inPer)}
 function totals(list){
   const t={fuel:0,run:0,rep:0,acc:0,friend:0,tripPaid:0,tripWait:0,liters:0,kmFuel:0,buy:0};
   for(const e of list){
@@ -238,8 +243,8 @@ function ridesView(){
     <div class="r"><span>Náklady na 1 km</span><span class="num">${A.kmAll?nf(A.costAll/A.kmAll,2)+' Kč':'–'}</span></div>
     <div class="r"><span>${esc(CAR.fuel.n)} na 1 km</span><span class="num">${A.kmAll?nf(A.fuelAll/A.kmAll,2)+' Kč':'–'}</span></div>`;
   const tbl=A.iv.length?`<div class="tblw"><table class="tbl"><thead><tr><th>Tankováno</th><th>km</th><th>l</th><th>l/100</th><th>Podmínky</th></tr></thead><tbody>${A.iv.slice().reverse().map(x=>`<tr><td>${esc(new Date(x.b.date+'T12:00:00').toLocaleDateString('cs-CZ'))}</td><td class="num">${nf(x.km,0)}</td><td class="num">${nf(x.l,1)}</td><td class="num">${nf(x.lp,1)}</td><td>${esc(Object.keys(x.share).join(', '))}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="btn ghost" id="expCons">Export spotřeby (CSV)</button></div>`:'';
-  const list=A.rides.filter(e=>(e.date||'').slice(0,4)===String(S.year));
-  return `<div class="tabview"><section class="card split"><h2>Spotřeba</h2>${cons}</section><section class="card split"><h2>Kilometry a cena za km</h2>${km}</section>${tbl?`<section class="card"><h2>Tankování po tankování</h2>${tbl}</section>`:''}<section class="card"><div class="tabsum"><h2 style="margin:0">Jízdy ${S.year}</h2><button class="btn ghost" id="rideBtn">+ Jízda</button></div>${listHTML(list)}</section></div>`;
+  const list=A.rides.filter(inPer);
+  return `<div class="tabview"><section class="card split"><h2>Spotřeba</h2>${cons}</section><section class="card split"><h2>Kilometry a cena za km</h2>${km}</section>${tbl?`<section class="card"><h2>Tankování po tankování</h2>${tbl}</section>`:''}<section class="card"><div class="tabsum"><h2 style="margin:0">Jízdy – ${perLbl()}</h2><button class="btn ghost" id="rideBtn">+ Jízda</button></div>${listHTML(list)}</section></div>`;
 }
 function consCSV(){const A=analyze(),q=x=>'"'+String(x??'').replace(/"/g,'""')+'"',dn=x=>String(Math.round(x*100)/100).replace('.',',');
   const h=['Od','Do','Tachometr od','Tachometr do','Km','Litry','l/100 km','Kč','Kč/km',...new Set(A.iv.flatMap(x=>Object.keys(x.share)))];
@@ -275,7 +280,7 @@ function listHTML(list){
 }
 function render(){
   const ys=new Set([new Date().getFullYear(),...S.entries.map(e=>+(e.date||'').slice(0,4)).filter(Boolean)]);
-  $('year').innerHTML=[...ys].sort((a,b)=>b-a).map(y=>`<option ${y==S.year?'selected':''}>${y}</option>`).join('');
+  $('year').innerHTML=PERS.map(([k,n])=>`<option value="${k}" ${S.per===k?'selected':''}>${n}</option>`).join('')+'<option disabled>──────</option>'+[...ys].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${!S.per&&y==S.year?'selected':''}>Rok ${y}</option>`).join('');
   const L=yearEntries(),t=totals(L);
   $('net').textContent=kc(t.net);$('kCost').textContent=kc(t.cost);$('kFr').textContent=kc(t.friend);$('kTrip').textContent=kc(t.tripPaid);
   $('kPerKm').textContent=t.kmFuel>0?nf(t.fuel/t.kmFuel)+' Kč':'–';
@@ -287,15 +292,19 @@ function render(){
   $('ttl').textContent=S.tab==='home'?'Přehled':S.tab==='nah'?'Náhrady':TYPES[S.tab].n;
   const v=$('view');
   if(S.tab==='home'){
-    const m=Array(12).fill(0);
-    for(const e of L){const i=+(e.date||'').slice(5,7)-1;if(i<0||i>11||isBuy(e)||!TYPES[e.type].out)continue;m[i]+=val(e)}
-    const MN=['led','úno','bře','dub','kvě','čvn','čvc','srp','zář','říj','lis','pro'],MF=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
-    const curM=S.year===new Date().getFullYear()?new Date().getMonth():-1;
+    const MN0=['led','úno','bře','dub','kvě','čvn','čvc','srp','zář','říj','lis','pro'],MF0=['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
+    let keys=[];if(S.per){let [y,mo]=perStart().split('-').map(Number);const [ty,tm]=today().split('-').map(Number);while(y<ty||(y===ty&&mo<=tm)){keys.push(y+'-'+String(mo).padStart(2,'0'));if(++mo>12){mo=1;y++}}}
+    else keys=Array.from({length:12},(_,i)=>S.year+'-'+String(i+1).padStart(2,'0'));
+    const m=keys.map(()=>0);
+    for(const e of L){const i=keys.indexOf((e.date||'').slice(0,7));if(i<0||isBuy(e)||!TYPES[e.type].out)continue;m[i]+=val(e)}
+    const multiY=new Set(keys.map(k=>k.slice(0,4))).size>1;
+    const MN=keys.map(k=>MN0[+k.slice(5)-1]),MF=keys.map(k=>MF0[+k.slice(5)-1]+(multiY||S.per?' '+k.slice(0,4):''));
+    const curM=keys.indexOf(today().slice(0,7));
     const mx0=Math.max(1000,...m),mag=10**Math.floor(Math.log10(mx0/4)),step=[1,2,2.5,5,10].map(k=>k*mag).find(k=>k*4>=mx0),mx=step*Math.ceil(mx0/step);
     const ticks=Array.from({length:Math.round(mx/step)+1},(_,i)=>i*step);
     const parts=[[CAR.fuel.n,t.fuel],['Provoz',t.run+t.acc],['Opravy',t.rep]];
-    v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><div class="chd"><h2>Výdaje po měsících</h2><span class="num" id="chCap">${kc(t.cost)}</span></div><div class="chart"><div class="yax">${ticks.map((v,i)=>`<span style="bottom:${v/mx*100}%">${nf(v,0)}</span>`).join('')}</div><div class="plot">${ticks.map(v=>`<em style="bottom:${v/mx*100}%"></em>`).join('')}<div class="bars">${m.map((x,i)=>`<button class="bar${i===curM?' cur':''}" data-m="${i}" data-v="${MF[i]}: ${kc(x)}" aria-label="${MF[i]} ${kc(x)}"><i style="height:${x/mx*100}%"></i></button>`).join('')}</div></div><span></span><div class="mlab">${MN.map((x,i)=>`<span${i===curM?' class="cur"':''}>${x}</span>`).join('')}</div></div></section>
-    <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Najeto ${S.year} <span class="note">(z tachometru)</span></span><span class="num">${t.kmFuel?nf(t.kmFuel,0)+' km':'–'}</span></div><div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div>${t.buy?`<div class="r"><span>Pořízení auta <span class="note">(nepočítá se do nákladů)</span></span><span class="num">${kc(t.buy)}</span></div>`:''}</section>
+    v.innerHTML=`<div class="dash"><div class="col"><section class="card c-m"><div class="chd"><h2>Výdaje${S.per?' – '+perLbl():' po měsících'}</h2><span class="num" id="chCap">${kc(t.cost)}</span></div><div class="chart"><div class="yax">${ticks.map((v,i)=>`<span style="bottom:${v/mx*100}%">${nf(v,0)}</span>`).join('')}</div><div class="plot">${ticks.map(v=>`<em style="bottom:${v/mx*100}%"></em>`).join('')}<div class="bars">${m.map((x,i)=>`<button class="bar${i===curM?' cur':''}" data-m="${i}" data-v="${MF[i]}: ${kc(x)}" aria-label="${MF[i]} ${kc(x)}"><i style="height:${x/mx*100}%"></i></button>`).join('')}</div></div><span></span><div class="mlab">${MN.map((x,i)=>`<span${i===curM?' class="cur"':''}>${x}</span>`).join('')}</div></div></section>
+    <section class="card split c-s"><h2>Kam jdou peníze</h2>${parts.map(([n,x])=>`<div class="r" style="display:block"><div style="display:flex;justify-content:space-between"><span>${n}</span><span class="num">${kc(x)}</span></div><div class="meter"><i style="width:${t.cost?x/t.cost*100:0}%"></i></div></div>`).join('')}<div class="r"><span>Najeto <span class="note">(z tachometru)</span></span><span class="num">${t.kmFuel?nf(t.kmFuel,0)+' km':'–'}</span></div><div class="r"><span>Natankováno</span><span class="num">${nf(t.liters,1)} l</span></div>${t.buy?`<div class="r"><span>Pořízení auta <span class="note">(nepočítá se do nákladů)</span></span><span class="num">${kc(t.buy)}</span></div>`:''}</section>
     </div><div class="col"><section class="card c-r"><h2>Poslední záznamy</h2>${listHTML(L.filter(e=>e.type!=='doc').sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.ts||0)-(a.ts||0)).slice(0,10))}</section></div>
     <section class="card c-y"><h2>Synchronizace a záloha</h2>
       <p class="note" id="status">${esc(statusText)}</p><p class="note">Data jsou v zařízení a synchronizují se přes Google Disk mezi telefonem a PC. Funguje i offline – synchronizace proběhne, až budeš online.</p>
@@ -309,11 +318,11 @@ function render(){
     if(S.tab==='doc'){v.innerHTML=docsView();return}
     if(S.tab==='nah'){const fr=L.filter(e=>e.type==='friend'),tr=L.filter(e=>e.type==='trip'),sf=fr.reduce((a,e)=>a+val(e),0);
       const by={};fr.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));
-      v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">Náhrady ${S.year}</h2><span class="num" style="color:var(--grn)">+${kc(sf+t.tripPaid+t.tripWait)}</span></div><div class="split"><div class="r"><span>Spolujízda</span><span class="num">${kc(sf)}</span></div><div class="r"><span>Služební cesty – proplaceno</span><span class="num">${kc(t.tripPaid)}</span></div><div class="r"><span>Služební cesty – čeká na proplacení</span><span class="num">${kc(t.tripWait)}</span></div>${Object.keys(by).length>1?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span class="note">${esc(w)}</span><span class="num note">${kc(x)}</span></div>`).join(''):''}</div><div class="btns"><button class="btn ghost" id="nahFr">+ Spolujízda</button><button class="btn ghost" id="nahTr">+ Služební cesta</button></div></section><section class="card">${listHTML([...fr,...tr])}</section></div>`;return}
+      v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">Náhrady – ${perLbl()}</h2><span class="num" style="color:var(--grn)">+${kc(sf+t.tripPaid+t.tripWait)}</span></div><div class="split"><div class="r"><span>Spolujízda</span><span class="num">${kc(sf)}</span></div><div class="r"><span>Služební cesty – proplaceno</span><span class="num">${kc(t.tripPaid)}</span></div><div class="r"><span>Služební cesty – čeká na proplacení</span><span class="num">${kc(t.tripWait)}</span></div>${Object.keys(by).length>1?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span class="note">${esc(w)}</span><span class="num note">${kc(x)}</span></div>`).join(''):''}</div><div class="btns"><button class="btn ghost" id="nahFr">+ Spolujízda</button><button class="btn ghost" id="nahTr">+ Služební cesta</button></div></section><section class="card">${listHTML([...fr,...tr])}</section></div>`;return}
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
     if(S.tab==='fuel')extra=`<p class="note">${nf(t.liters,1)} l${t.liters?' · průměr '+nf(t.fuel/t.liters)+' Kč/l':''}${t.kmFuel?' · ujeto '+nf(t.kmFuel,0)+' km · '+nf(t.liters/t.kmFuel*100,1)+' l/100 km (orientačně)':''}</p>`;
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
-    v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} ${S.year}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${ty.out?'−':'+'}${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section></div>`;
+    v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} – ${perLbl()}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${ty.out?'−':'+'}${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section></div>`;
   }
 }
 
@@ -385,7 +394,7 @@ function openForm(type,e,lock){
       if(!k.valid){delete out.from;delete out.to}
       if(k.cost&&out.amount>0){const ce={...(c||{}),id:c?c.id:uidGen(),ts:c?.ts||Date.now(),type:k.cost[0],cat:k.cost[1],date:out.date,amount:out.amount,note:c?.note||out.note||out.cat,docId:out.id};out.costId=ce.id;await persist(ce)}
       else{if(c)await remove(c.id);delete out.costId;if(!k.cost)delete out.amount}}
-    close();S.year=+out.date.slice(0,4);S.tab=TYPES[out.type].hide?'home':TYPES[out.type].grp||out.type;
+    close();if(!S.per)S.year=+out.date.slice(0,4);S.tab=TYPES[out.type].hide?'home':TYPES[out.type].grp||out.type;
     try{await persist(out);toast(out.costId?'Uloženo · částka je v nákladech ('+docKind(out.cat).cost[1]+')':out.rc?.pending&&!hasToken()?'Uloženo · soubor se nahraje na Disk po synchronizaci':'Uloženo')}catch(err){toast('Uložení selhalo: '+(err.code||'chyba'))}
   };
 }
@@ -769,7 +778,7 @@ document.addEventListener('click',ev=>{
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){close();return}
   if((ev.key==='n'||ev.key==='N')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!$('sheet').classList.contains('on')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){ev.preventDefault();newEntry()}});
-$('year').onchange=ev=>{S.year=+ev.target.value;render()};
+$('year').onchange=ev=>{const v=ev.target.value;if(/^m\d+$/.test(v))S.per=v;else{S.per='';S.year=+v}render()};
 $('importFile').onchange=ev=>{const f=ev.target.files[0];if(f)importJSON(f);ev.target.value=''};
 for(const id of ['camFile','galFile','docFile'])$(id).onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)photo(f)};
 render();setStatus();initScan();if(hasToken())sync(false);
