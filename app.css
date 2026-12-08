@@ -232,3 +232,21 @@ textarea.dump{width:100%;height:140px;font-size:12px;border:1px solid var(--line
 @keyframes vigBlink{0%,100%{background:#ffffff1a}50%{background:#d6213d}}
 @media(prefers-reduced-motion:reduce){.vig.warn{animation:none!important;background:#d6213d}}
 @media(min-width:1000px){.ids{max-width:1180px}}
+/* Dokumenty – dlaždice */
+.dgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+@media(min-width:700px){.dgrid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.dt{font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:14px 6px 12px;border:1px dashed var(--line);border-radius:14px;background:none;color:var(--mute);min-height:118px;-webkit-tap-highlight-color:transparent}
+.dt svg{width:34px;height:34px;margin-bottom:4px}
+.dt b{font-size:13px;line-height:1.15;font-weight:600;color:var(--ink)}
+.dt small{font-size:12px;line-height:1.2}
+.dt.has{border-style:solid;background:var(--bg);color:var(--pet)}
+.dt.has small{color:var(--mute)}
+.dt.warn{animation:dtBlink 1.1s ease-in-out infinite;border-color:var(--cor)}
+.dt.bad{border-color:var(--cor);background:color-mix(in srgb,var(--cor) 14%,transparent)}
+.dt.warn small,.dt.bad small{color:var(--cor);font-weight:600}
+@keyframes dtBlink{0%,100%{background:var(--bg)}50%{background:color-mix(in srgb,var(--cor) 30%,transparent)}}
+@media(prefers-reduced-motion:reduce){.dt.warn{animation:none!important;background:color-mix(in srgb,var(--cor) 22%,transparent)}}
+@media(prefers-color-scheme:dark){.dt.has{color:var(--mint)}}
+.rb.rb3{flex-wrap:wrap}
+.rb.rb3 .btn{flex:1 1 30%;min-width:0;padding-left:6px;padding-right:6px}
+@media(max-width:999px){nav.tabs button{font-size:10.5px}}
