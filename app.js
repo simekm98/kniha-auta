@@ -3,16 +3,15 @@
 const CAR=window.CAR;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.body.insertAdjacentHTML('afterbegin',`<header class="top">
-  <img class="car" src="car.png" alt="">
+  <div class="carw"><img class="car" src="car.png" alt=""><button class="pl" id="spzBtn" title="Upravit SPZ"><i>CZ</i><b id="spzTxt">SPZ</b></button></div>
   <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Období"></select></div>
   <div class="ids" id="ids"></div>
   <div class="hero">
     <div class="big num" id="net">0 Kč</div>
     <div class="sub" id="netsub" hidden></div>
     <div class="kpis">
-      <div class="kpi"><span>Náklady celkem</span><b class="num" id="kCost">0 Kč</b></div>
-      <div class="kpi plus"><span>Spolujízda</span><b class="num" id="kFr">0 Kč</b></div>
-      <div class="kpi plus"><span>Služební cesty</span><b class="num" id="kTrip">0 Kč</b></div>
+      <div class="kpi"><span>Náklady</span><b class="num" id="kCost">0 Kč</b></div>
+      <div class="kpi plus"><span>Náhrady</span><b class="num" id="kNah">0 Kč</b></div>
       <div class="kpi"><span>${esc(CAR.fuel.n)} / km</span><b class="num" id="kPerKm">–</b></div>
     </div>
   </div>
@@ -282,7 +281,7 @@ function render(){
   const ys=new Set([new Date().getFullYear(),...S.entries.map(e=>+(e.date||'').slice(0,4)).filter(Boolean)]);
   $('year').innerHTML=PERS.map(([k,n])=>`<option value="${k}" ${S.per===k?'selected':''}>${n}</option>`).join('')+'<option disabled>──────</option>'+[...ys].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${!S.per&&y==S.year?'selected':''}>Rok ${y}</option>`).join('');
   const L=yearEntries(),t=totals(L);
-  $('net').textContent=kc(t.net);$('kCost').textContent=kc(t.cost);$('kFr').textContent=kc(t.friend);$('kTrip').textContent=kc(t.tripPaid);
+  $('net').textContent=kc(t.net);$('kCost').textContent=kc(t.cost);$('kNah').textContent='+'+kc(t.friend+t.tripPaid);
   $('kPerKm').textContent=t.kmFuel>0?nf(t.fuel/t.kmFuel)+' Kč':'–';
   $('netsub').hidden=!(t.tripWait>0);$('netsub').textContent=t.tripWait>0?'+ čeká na proplacení '+kc(t.tripWait):'';
   $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">'+esc(CAR.name)+'</div>'+[['home','Přehled'],...Object.entries(TYPES).filter(([k,v])=>!v.hide&&(!v.grp||k==='friend')).map(([k,v])=>v.grp?['nah','Náhrady']:[k,v.s||v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
@@ -715,7 +714,8 @@ function idsHTML(){
   let cls='',txt='–';
   if(vt){const days=Math.round((Date.parse(vt+'T12:00')-Date.parse(today()+'T12:00'))/864e5);
     cls=days<0?' bad':days<=30?' warn':'';txt=days<0?'Propadlá '+dmy(vt):dmy(vt)}
-  $('ids').innerHTML=`<button class="spz" id="spzBtn" aria-label="SPZ ${esc(spz)}" title="Upravit SPZ"><i>CZ</i><b>${esc(spz||'SPZ')}</b></button><button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit" aria-label="Dálniční známka ${txt}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="3.5" fill="#00843d"/><rect x="1.7" y="1.7" width="20.6" height="20.6" rx="2.5" fill="none" stroke="#fff" stroke-width="1.1"/><path fill="#fff" d="M8.9 3.4h2.8l.4 17.2H6.2zM12.5 3.4h2.7l2.6 17.2h-5z"/><path fill="#fff" stroke="#00843d" stroke-width=".7" stroke-linejoin="round" d="M3.1 9.3h17.8v1.4h-1.5l-.8 1.6h-1.1l-.6-1.6H6.1l-.6 1.6H4.4l-.8-1.6H3.1z"/></svg><span>${txt}</span></button>`;
+  $('spzTxt').textContent=spz||'SPZ';$('spzBtn').setAttribute('aria-label','SPZ '+(spz||'– zadat'));
+  $('ids').innerHTML=`<button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit" aria-label="Dálniční známka ${txt}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="3.5" fill="#00843d"/><rect x="1.7" y="1.7" width="20.6" height="20.6" rx="2.5" fill="none" stroke="#fff" stroke-width="1.1"/><path fill="#fff" d="M8.9 3.4h2.8l.4 17.2H6.2zM12.5 3.4h2.7l2.6 17.2h-5z"/><path fill="#fff" stroke="#00843d" stroke-width=".7" stroke-linejoin="round" d="M3.1 9.3h17.8v1.4h-1.5l-.8 1.6h-1.1l-.6-1.6H6.1l-.6 1.6H4.4l-.8-1.6H3.1z"/></svg><span>${txt}</span></button>`;
 }
 function spzForm(){
   const p=$('panel');
