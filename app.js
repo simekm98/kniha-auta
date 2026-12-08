@@ -34,8 +34,8 @@ const TYPES={
   run:{n:'Provoz',out:true,cats:['Pojištění','Pneumatiky','Dálniční známka','STK / emise','Mytí a údržba','Parkování a mýto','Výbava a doplňky','Elektronika','Topení / Webasto','Nosiče a boxy','Spaní v autě','Pořízení auta','Jiné']},
   rep:{n:'Opravy',out:true,cats:['Servis','Oprava','Náhradní díly','Olej a kapaliny','Jiné']},
   acc:{n:'Doplňky',out:true,hide:true,form:false},   // staré záznamy – převádí se do Provozu
-  friend:{n:'Spolujízda',out:false},
-  trip:{n:'Služebky',out:false},
+  friend:{n:'Spolujízda',out:false,grp:'nah'},
+  trip:{n:'Služební cesta',out:false,grp:'nah'},
   odo:{n:'Jízdy',out:false},  // jízda / stav tachometru + podmínky (vozík…) – bez peněz
   doc:{n:'Dokumenty',s:'Doklady',out:false,form:false}
 };
@@ -53,6 +53,7 @@ const DOC_KINDS=[
 TYPES.doc.cats=DOC_KINDS.map(k=>k.n);
 const docKind=c=>DOC_KINDS.find(k=>k.n===c)||DOC_KINDS[DOC_KINDS.length-1];
 const ICONS={
+  nah:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.5 0-2.5.8-2.5 1.9 0 2.6 5 1.3 5 4.1 0 1.1-1 2-2.5 2-1.2 0-2.2-.5-2.7-1.4M12 6.5V8M12 16v1.5"/>',
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   fuel:'<path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M4 10h11M15 8l3 3v7a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
   run:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.2V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.5 14H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.2-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 20.5 10H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/>',
@@ -279,11 +280,11 @@ function render(){
   $('net').textContent=kc(t.net);$('kCost').textContent=kc(t.cost);$('kFr').textContent=kc(t.friend);$('kTrip').textContent=kc(t.tripPaid);
   $('kPerKm').textContent=t.kmFuel>0?nf(t.fuel/t.kmFuel)+' Kč':'–';
   $('netsub').hidden=!(t.tripWait>0);$('netsub').textContent=t.tripWait>0?'+ čeká na proplacení '+kc(t.tripWait):'';
-  $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">'+esc(CAR.name)+'</div>'+[['home','Přehled'],...Object.entries(TYPES).filter(([,v])=>!v.hide).map(([k,v])=>[k,v.s||v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
+  $('tabs').innerHTML='<div class="brand"><img src="icon-192.png" alt="">'+esc(CAR.name)+'</div>'+[['home','Přehled'],...Object.entries(TYPES).filter(([k,v])=>!v.hide&&(!v.grp||k==='friend')).map(([k,v])=>v.grp?['nah','Náhrady']:[k,v.s||v.n])].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>${n}</button>`).join('')+'<div class="kbd">Klávesa N = nový záznam</div>';
   if(TYPES[S.tab]?.hide)S.tab='home';
   idsHTML();
   {const lo=lastOdo();$('odoVal').textContent=lo?nf(lo.odo,0)+' km':'Stav km'}
-  $('ttl').textContent=S.tab==='home'?'Přehled':TYPES[S.tab].n;
+  $('ttl').textContent=S.tab==='home'?'Přehled':S.tab==='nah'?'Náhrady':TYPES[S.tab].n;
   const v=$('view');
   if(S.tab==='home'){
     const m=Array(12).fill(0);
@@ -306,6 +307,9 @@ function render(){
     if(S.tab==='run'&&t.buy)extra=`<p class="note">Bez pořízení auta (${kc(t.buy)}), to se do nákladů nepočítá.</p>`;
     if(S.tab==='odo'){v.innerHTML=ridesView();return}
     if(S.tab==='doc'){v.innerHTML=docsView();return}
+    if(S.tab==='nah'){const fr=L.filter(e=>e.type==='friend'),tr=L.filter(e=>e.type==='trip'),sf=fr.reduce((a,e)=>a+val(e),0);
+      const by={};fr.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));
+      v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">Náhrady ${S.year}</h2><span class="num" style="color:var(--grn)">+${kc(sf+t.tripPaid+t.tripWait)}</span></div><div class="split"><div class="r"><span>Spolujízda</span><span class="num">${kc(sf)}</span></div><div class="r"><span>Služební cesty – proplaceno</span><span class="num">${kc(t.tripPaid)}</span></div><div class="r"><span>Služební cesty – čeká na proplacení</span><span class="num">${kc(t.tripWait)}</span></div>${Object.keys(by).length>1?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span class="note">${esc(w)}</span><span class="num note">${kc(x)}</span></div>`).join(''):''}</div><div class="btns"><button class="btn ghost" id="nahFr">+ Spolujízda</button><button class="btn ghost" id="nahTr">+ Služební cesta</button></div></section><section class="card">${listHTML([...fr,...tr])}</section></div>`;return}
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
     if(S.tab==='fuel')extra=`<p class="note">${nf(t.liters,1)} l${t.liters?' · průměr '+nf(t.fuel/t.liters)+' Kč/l':''}${t.kmFuel?' · ujeto '+nf(t.kmFuel,0)+' km · '+nf(t.liters/t.kmFuel*100,1)+' l/100 km (orientačně)':''}</p>`;
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
@@ -337,13 +341,13 @@ function openForm(type,e,lock){
   else if(e.type==='friend')body=`<div class="g2">${F('who','Kdo','text','list="fl" required')}${F('amount','Částka (Kč)','number','required')}</div><datalist id="fl">${friends.map(f=>`<option value="${esc(f)}">`).join('')}</datalist>${D}${more(F('note','Za co'),'Poznámka')}`;
   else if(e.type==='trip')body=`<div class="g2">${F('note','Kam')}${F('km','Km celkem','number','required')}</div><div class="g2">${D}<label class="f"><span>Stav</span><select name="paid"><option value="0" ${!e.paid?'selected':''}>Čeká na proplacení</option><option value="1" ${e.paid?'selected':''}>Proplaceno</option></select></label></div><div class="calc" id="calc"></div>${more(`<div class="g2">${F('cons','Spotřeba l/100 km','number')}${F('price',CAR.fuel.n+' Kč/l','number')}</div>${F('rate','Amortizace (Kč/km)','number')}`,'Sazby')}`;
   else body=`<label class="f"><span>Kategorie</span><select name="cat" required><option value="" disabled ${e.cat?'':'selected'}>Vyber kategorii…</option>${TYPES[e.type].cats.map(c=>`<option ${c===e.cat?'selected':''}>${c}</option>`).join('')}</select></label>${F('note','Název')}<div class="g2">${F('amount','Částka (Kč)','number','required')}${D}</div>${e.place?F('place','Místo / obchod'):more(F('place','Obchod'),'Obchod')}`;
-  p.innerHTML=`<h3>${e.type==='odo'?(isNew?'Jízda / stav km':'Upravit jízdu'):e.type==='doc'?(isNew?'Nový dokument':'Dokument'):isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||e.scanned)?`<div class="types">${Object.entries(TYPES).filter(([,v])=>v.form!==false).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm" data-type="${e.type}">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
+  p.innerHTML=`<h3>${e.type==='odo'?(isNew?'Jízda / stav km':'Upravit jízdu'):e.type==='doc'?(isNew?'Nový dokument':'Dokument'):isNew?'Nový záznam':'Upravit záznam'}</h3>${isNew&&e.scanned?'<p class="note">Načteno z účtenky – zkontroluj údaje a ulož.</p>':''}${isNew&&(!lock||lock==='nah'||e.scanned)?`<div class="types">${Object.entries(TYPES).filter(([,v])=>v.form!==false&&(lock!=='nah'||v.grp==='nah')).map(([k,v])=>`<button type="button" data-ty="${k}" aria-pressed="${k===e.type}">${v.n}</button>`).join('')}</div>`:''}<form id="frm" data-type="${e.type}">${RC_TYPES.includes(e.type)?'<div class="rc" id="rc"></div>':''}${body}<div class="btns"><button class="btn" type="submit">Uložit</button><button class="btn ghost" type="button" data-close>Zrušit</button>${isNew?'':'<button class="btn red" type="button" id="del">Smazat</button>'}</div></form>`;
   $('sheet').classList.add('on');
   const frm=$('frm');
   if(matchMedia('(hover:hover) and (min-width:1000px)').matches)setTimeout(()=>frm.querySelector('input,select')?.focus(),30);
   const upd=()=>{if(e.type!=='trip')return;const d=Object.fromEntries(new FormData(frm));const c=tripCalc(d);$('calc').innerHTML=`<div class="r"><span>${CAR.fuel.n} ${nf(num(d.km)*num(d.cons)/100,1)} l</span><span class="num">${kc(c.f)}</span></div><div class="r"><span>Amortizace</span><span class="num">${kc(c.a)}</span></div><div class="tot num">${kc(c.t)}</div>`};
   frm.addEventListener('input',upd);upd();
-  p.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>openForm(b.dataset.ty));
+  p.querySelectorAll('[data-ty]').forEach(b=>b.onclick=()=>openForm(b.dataset.ty,null,lock==='nah'?'nah':undefined));
   const rcBox=$('rc');
   const rcDraw=async()=>{if(!rcBox)return;
     if(formUrl){URL.revokeObjectURL(formUrl);formUrl=''}
@@ -380,10 +384,11 @@ function openForm(type,e,lock){
       if(!k.valid){delete out.from;delete out.to}
       if(k.cost&&out.amount>0){const ce={...(c||{}),id:c?c.id:uidGen(),ts:c?.ts||Date.now(),type:k.cost[0],cat:k.cost[1],date:out.date,amount:out.amount,note:c?.note||out.note||out.cat,docId:out.id};out.costId=ce.id;await persist(ce)}
       else{if(c)await remove(c.id);delete out.costId;if(!k.cost)delete out.amount}}
-    close();S.year=+out.date.slice(0,4);S.tab=TYPES[out.type].hide?'home':out.type;
+    close();S.year=+out.date.slice(0,4);S.tab=TYPES[out.type].hide?'home':TYPES[out.type].grp||out.type;
     try{await persist(out);toast(out.costId?'Uloženo · částka je v nákladech ('+docKind(out.cat).cost[1]+')':out.rc?.pending&&!hasToken()?'Uloženo · soubor se nahraje na Disk po synchronizaci':'Uloženo')}catch(err){toast('Uložení selhalo: '+(err.code||'chyba'))}
   };
 }
+const newEntry=()=>S.tab==='nah'?openForm('friend',null,'nah'):openForm(S.tab==='home'?'fuel':S.tab,null,S.tab!=='home');
 function camMenu(){const p=$('panel');
   p.innerHTML=`<h3>Účtenka</h3><p class="note">Údaje se z účtenky vyplní samy.</p><div class="pick"><button class="btn" data-pk="camFile">📷 Vyfotit</button><button class="btn ghost" data-pk="galFile">🖼 Vybrat z galerie</button><button class="btn ghost" data-close>Zrušit</button></div>`;
   $('sheet').classList.add('on');p.querySelector('[data-close]').onclick=close;
@@ -729,7 +734,7 @@ document.addEventListener('click',ev=>{
   const tb=ev.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;render();scrollTo(0,0);return}
   const it=ev.target.closest('.it');if(it){const e=S.entries.find(x=>x.id===it.dataset.id);if(e)openForm(e.type,e);return}
   const id=ev.target.id;
-  if(ev.target.closest('#fab'))openForm(S.tab==='home'?'fuel':S.tab,null,S.tab!=='home');
+  if(ev.target.closest('#fab'))newEntry();
   else if(ev.target.closest('#cam'))camMenu();
   else if(id==='expJson')offer(CAR.slug+'-zaloha-'+today()+'.json',JSON.stringify({app:'kniha-auta',exported:today(),settings:S.settings,entries:S.entries,dead:S.dead},null,1));
   else if(id==='expCsv')offer(CAR.slug+'-'+today()+'.csv',csv());
@@ -743,13 +748,15 @@ document.addEventListener('click',ev=>{
   else if(id==='rideBtn')openForm('odo',null,true);
   else if(id==='expCons')offer(CAR.slug+'-spotreba-'+today()+'.csv',consCSV());
   else if(id==='docBtn')openForm('doc',null,true);
+  else if(id==='nahFr')openForm('friend',null,'nah');
+  else if(id==='nahTr')openForm('trip',null,'nah');
   else if(ev.target.closest('[data-dk]')){const c=ev.target.closest('[data-dk]').dataset.dk,d=lastDoc(c);d?openForm('doc',d):openForm('doc',{type:'doc',cat:c,date:today()},true)}
   else if(ev.target.closest('#odoBtn'))openForm('odo',null,true);
   else if(id==='odoEdit'){const lo=lastOdo();if(lo)openForm(lo.type,lo)}
   else if(ev.target===$('sheet'))close();
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){close();return}
-  if((ev.key==='n'||ev.key==='N')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!$('sheet').classList.contains('on')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){ev.preventDefault();openForm(S.tab==='home'?'fuel':S.tab,null,S.tab!=='home')}});
+  if((ev.key==='n'||ev.key==='N')&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&!$('sheet').classList.contains('on')&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){ev.preventDefault();newEntry()}});
 $('year').onchange=ev=>{S.year=+ev.target.value;render()};
 $('importFile').onchange=ev=>{const f=ev.target.files[0];if(f)importJSON(f);ev.target.value=''};
 for(const id of ['camFile','galFile','docFile'])$(id).onchange=ev=>{const f=ev.target.files[0];ev.target.value='';if(f)photo(f)};
