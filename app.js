@@ -4,7 +4,7 @@ const CAR=window.CAR;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.body.insertAdjacentHTML('afterbegin',`<header class="top">
   <img class="car" src="car.png" alt="">
-  <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span><span id="spzSlot"></span></h1><select id="year" aria-label="Rok"></select></div>
+  <div class="row"><h1><span class="tm">${esc(CAR.name)}</span><span class="tp" id="ttl"></span></h1><select id="year" aria-label="Rok"></select></div>
   <div class="ids" id="ids"></div>
   <div class="hero">
     <div class="big num" id="net">0 Kč</div>
@@ -689,8 +689,7 @@ function idsHTML(){
   let cls='',txt='Známka –';
   if(vt){const days=Math.round((Date.parse(vt+'T12:00')-Date.parse(today()+'T12:00'))/864e5);
     cls=days<0?' bad':days<=30?' warn':'';txt=days<0?'Propadlá '+dmy(vt):'do '+dmy(vt)}
-  $('spzSlot').innerHTML=`<button class="spz" id="spzBtn" aria-label="SPZ ${esc(spz)}" title="Upravit SPZ"><i>CZ</i><b>${esc(spz||'SPZ')}</b></button>`;
-  $('ids').innerHTML=`<button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="#1f6fbf" stroke="#fff" stroke-width="1.3"/><path d="M4 8h16" stroke="#fff" stroke-width="1.8"/><path d="M5.5 8v2.5M18.5 8v2.5" stroke="#fff" stroke-width="1.5"/><path d="M10.6 10.5 8 20.5M13.4 10.5 16 20.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 12v1.6M12 15.4v1.8M12 19v1.5" stroke="#fff" stroke-width="1.1"/></svg><span><small>Dálniční známka</small>${txt}</span></button>`;
+  $('ids').innerHTML=`<button class="spz" id="spzBtn" aria-label="SPZ ${esc(spz)}" title="Upravit SPZ"><i>CZ</i><b>${esc(spz||'SPZ')}</b></button><button class="vig${cls}" id="vigBtn" title="Dálniční známka – upravit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="1.5" width="21" height="21" rx="4" fill="#1f6fbf" stroke="#fff" stroke-width="1.3"/><path d="M4 8h16" stroke="#fff" stroke-width="1.8"/><path d="M5.5 8v2.5M18.5 8v2.5" stroke="#fff" stroke-width="1.5"/><path d="M10.6 10.5 8 20.5M13.4 10.5 16 20.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 12v1.6M12 15.4v1.8M12 19v1.5" stroke="#fff" stroke-width="1.1"/></svg><span><small>Dálniční známka</small>${txt}</span></button>`;
 }
 function spzForm(){
   const p=$('panel');
