@@ -162,6 +162,7 @@ async function sync(interactive){
     L.lastSync=Date.now();localSave();cacheSave();render();setStatus();if(nUp)toast((nUp===1?'Účtenka nahrána':'Účtenky nahrány ('+nUp+')')+' na Google Disk');
   }catch(err){if(err.retry){syncing=false;return sync(interactive)}setStatus('Synchronizace se nepovedla: '+err.message);toast('Synchronizace se nepovedla')}
   finally{syncing=false}
+  if(hasToken())fillLiters(false).catch(()=>{});
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&hasToken())sync(false)});
 
@@ -213,18 +214,20 @@ function totals(list){
 }
 /* ---------- analýza jízd a spotřeby ---------- */
 function analyze(){
-  const fu=S.entries.filter(e=>e.type==='fuel'&&num(e.odo)>0).sort((a,b)=>num(a.odo)-num(b.odo));
-  const rides=S.entries.filter(e=>e.type==='odo');
-  const iv=[];
-  for(let i=1;i<fu.length;i++){const a=fu[i-1],b=fu[i],km=num(b.odo)-num(a.odo);let l=num(b.liters);if(km<=0||!l)continue;
-    // tankování bez tachometru mezi tím: litry přičíst; když chybí (nebo nejde určit pořadí), úsek nejde spočítat
-    const mid=S.entries.filter(e=>e.type==='fuel'&&!(num(e.odo)>0)&&(e.date||'')>=(a.date||'')&&(e.date||'')<=(b.date||''));
-    if(mid.some(e=>!num(e.liters)||e.date===a.date||e.date===b.date))continue;
-    l+=mid.reduce((x,e)=>x+num(e.liters),0);
-    const rs=rides.filter(r=>num(r.odo)>0?num(r.odo)>num(a.odo)&&num(r.odo)<=num(b.odo):(r.date||'')>(a.date||'')&&(r.date||'')<=(b.date||''));
+  // tachometr se zapisuje nahodile: úsek = od jednoho zápisu km k dalšímu, mezi kterými se tankovalo (na účtence km být nemusí)
+  const fuel=S.entries.filter(e=>e.type==='fuel'),rides=S.entries.filter(e=>e.type==='odo'),iv=[];
+  const pr=fuel.filter(e=>num(e.liters)>0&&num(e.amount)>0),avgP=pr.length?pr.reduce((x,e)=>x+num(e.amount),0)/pr.reduce((x,e)=>x+num(e.liters),0):0;
+  const lit=e=>num(e.liters)>0?num(e.liters):avgP?num(e.amount)/avgP:0; // chybějící litry: odhad z částky a průměrné ceny
+  const rd=S.entries.filter(e=>(e.type==='fuel'||e.type==='odo')&&num(e.odo)>0).sort((a,b)=>num(a.odo)-num(b.odo)||(a.date||'').localeCompare(b.date||''));
+  let a=rd[0];
+  for(const b of rd.slice(1)){const km=num(b.odo)-num(a.odo),da=a.date||'',db=b.date||'';if(km<=0||db<da)continue;
+    const fs=fuel.filter(e=>num(e.odo)>0?num(e.odo)>num(a.odo)&&num(e.odo)<=num(b.odo):(e.date||'')>da&&(e.date||'')<=db),l=fs.reduce((x,e)=>x+lit(e),0);
+    if(!l||(km<300&&!(a.type==='fuel'&&b.type==='fuel')))continue; // bez tankování nebo moc krátké: spojit s dalším úsekem
+    const est=fs.some(e=>!(num(e.liters)>0));
+    const rs=rides.filter(r=>num(r.odo)>0?num(r.odo)>num(a.odo)&&num(r.odo)<=num(b.odo):(r.date||'')>da&&(r.date||'')<=db);
     const share={};for(const r of rs)for(const t of r.tags||[])share[t]=(share[t]||0)+(num(r.km)?num(r.km)/km:1);
     for(const t in share)share[t]=Math.min(1,share[t]);
-    iv.push({a,b,km,l,lp:l/km*100,kc:num(b.amount)+mid.reduce((x,e)=>x+num(e.amount),0),share})}
+    iv.push({a,b,km,l,est,lp:l/km*100,kc:fs.reduce((x,e)=>x+num(e.amount),0),share});a=b}
   const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0),lp=arr=>{const k=sum(arr,x=>x.km);return k?sum(arr,x=>x.l)/k*100:0};
   const tags=[...new Set(iv.flatMap(x=>Object.keys(x.share)))];
   const byTag=tags.map(t=>{const w=iv.filter(x=>(x.share[t]||0)>=.3);return{t,lp:lp(w),n:w.length,km:sum(w,x=>x.km)}}).filter(x=>x.n);
@@ -237,18 +240,18 @@ function analyze(){
 }
 function ridesView(){
   const A=analyze(),pct=(x,b)=>b&&x?` <span class="note">(${x>=b?'+':''}${nf((x/b-1)*100,0)} %)</span>`:'';
-  const cons=A.iv.length?`<div class="bigrow"><div><div class="big2 num">${nf(A.avg,1)} l/100 km</div><div class="note">průměr z ${A.iv.length} ${A.iv.length===1?'tankování':'tankování'}</div></div></div>
+  const cons=A.iv.length?`<div class="bigrow"><div><div class="big2 num">${nf(A.avg,1)} l/100 km</div><div class="note">průměr z ${nf(A.iv.reduce((s,x)=>s+x.km,0),0)} km</div></div></div>
     ${A.baseN?`<div class="r"><span>Běžná jízda (bez podmínek)</span><span class="num">${nf(A.base,1)} l</span></div>`:''}
     ${A.byTag.map(x=>`<div class="r"><span>${esc(x.t)} <span class="note">· ${x.n}× · ${nf(x.km,0)} km</span></span><span class="num">${nf(x.lp,1)} l${pct(x.lp,A.baseN?A.base:A.avg)}</span></div>`).join('')}`
-    :`<p class="note">Spotřeba se spočítá ze dvou a více tankování, u kterých zadáš <b>litry</b> a <b>stav tachometru</b> (nejlépe tankovat do plna). Podmínky jízd (vozík…) se pak přiřadí k tankování, do kterého spadají.</p>`;
+    :`<p class="note">Stav tachometru zapisuj, kdy chceš. Spotřeba se spočítá, jakmile budou dva zápisy km a mezi nimi aspoň jedno tankování. Čím delší úsek, tím je přesnější.</p>`;
   const kmt=Object.entries(A.kmTag).filter(([,k])=>k>0).sort((a,b)=>b[1]-a[1]);
   const km=`<div class="r"><span>Najeto celkem <span class="note">(z tachometru)</span></span><span class="num">${A.kmAll?nf(A.kmAll,0)+' km':'–'}</span></div>
     ${kmt.map(([t,k])=>`<div class="r"><span>${esc(t)}</span><span class="num">${nf(k,0)} km</span></div>`).join('')}
     <div class="r"><span>Náklady na 1 km</span><span class="num">${A.kmAll?nf(A.costAll/A.kmAll,2)+' Kč':'–'}</span></div>
     <div class="r"><span>${esc(CAR.fuel.n)} na 1 km</span><span class="num">${A.kmAll?nf(A.fuelAll/A.kmAll,2)+' Kč':'–'}</span></div>`;
-  const tbl=A.iv.length?`<div class="tblw"><table class="tbl"><thead><tr><th>Tankováno</th><th>km</th><th>l</th><th>l/100</th><th>Podmínky</th></tr></thead><tbody>${A.iv.slice().reverse().map(x=>`<tr><td>${esc(new Date(x.b.date+'T12:00:00').toLocaleDateString('cs-CZ'))}</td><td class="num">${nf(x.km,0)}</td><td class="num">${nf(x.l,1)}</td><td class="num">${nf(x.lp,1)}</td><td>${esc(Object.keys(x.share).join(', '))}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="btn ghost" id="expCons">Export spotřeby (CSV)</button></div>`:'';
+  const tbl=A.iv.length?`<div class="tblw"><table class="tbl"><thead><tr><th>Do</th><th>km</th><th>l</th><th>l/100</th><th>Podmínky</th></tr></thead><tbody>${A.iv.slice().reverse().map(x=>`<tr><td>${esc(new Date(x.b.date+'T12:00:00').toLocaleDateString('cs-CZ'))}</td><td class="num">${nf(x.km,0)}</td><td class="num">${x.est?'≈ ':''}${nf(x.l,1)}</td><td class="num">${nf(x.lp,1)}</td><td>${esc(Object.keys(x.share).join(', '))}</td></tr>`).join('')}</tbody></table></div><div class="btns"><button class="btn ghost" id="expCons">Export spotřeby (CSV)</button></div>`:'';
   const list=A.rides.filter(inPer);
-  return `<div class="tabview"><section class="card split"><h2>Spotřeba</h2>${cons}</section><section class="card split"><h2>Kilometry a cena za km</h2>${km}</section>${tbl?`<section class="card"><h2>Tankování po tankování</h2>${tbl}</section>`:''}<section class="card"><div class="tabsum"><h2 style="margin:0">Jízdy – ${perLbl()}</h2><button class="btn ghost" id="rideBtn">+ Jízda</button></div>${listHTML(list)}</section></div>`;
+  return `<div class="tabview"><section class="card split"><h2>Spotřeba</h2>${cons}</section><section class="card split"><h2>Kilometry a cena za km</h2>${km}</section>${tbl?`<section class="card"><h2>Úseky mezi zápisy tachometru</h2>${tbl}</section>`:''}<section class="card"><div class="tabsum"><h2 style="margin:0">Jízdy – ${perLbl()}</h2><button class="btn ghost" id="rideBtn">+ Jízda</button></div>${listHTML(list)}</section></div>`;
 }
 function consCSV(){const A=analyze(),q=x=>'"'+String(x??'').replace(/"/g,'""')+'"',dn=x=>String(Math.round(x*100)/100).replace('.',',');
   const h=['Od','Do','Tachometr od','Tachometr do','Km','Litry','l/100 km','Kč','Kč/km',...new Set(A.iv.flatMap(x=>Object.keys(x.share)))];
@@ -325,9 +328,10 @@ function render(){
       v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">Náhrady – ${perLbl()}</h2><span class="num" style="color:var(--grn)">+${kc(sf+t.tripPaid+t.tripWait)}</span></div><div class="split"><div class="r"><span>Spolujízda</span><span class="num">${kc(sf)}</span></div><div class="r"><span>Služební cesty – proplaceno</span><span class="num">${kc(t.tripPaid)}</span></div><div class="r"><span>Služební cesty – čeká na proplacení</span><span class="num">${kc(t.tripWait)}</span></div>${Object.keys(by).length>1?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span class="note">${esc(w)}</span><span class="num note">${kc(x)}</span></div>`).join(''):''}</div><div class="btns"><button class="btn ghost" id="nahFr">+ Spolujízda</button><button class="btn ghost" id="nahTr">+ Služební cesta</button></div></section><section class="card">${listHTML([...fr,...tr])}</section></div>`;return}
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
     if(S.tab==='fuel'){const iv=analyze().iv.filter(x=>inPer(x.b)),ik=iv.reduce((a,x)=>a+x.km,0),il=iv.reduce((a,x)=>a+x.l,0),miss=t.fuelN-t.litN;
-      extra=`<p class="note">${[t.liters?nf(t.liters,1)+' l':'',t.litPr?'průměr '+nf(t.litKc/t.litPr)+' Kč/l':'',t.kmFuel?'ujeto '+nf(t.kmFuel,0)+' km':'',ik?'spotřeba '+nf(il/ik*100,1)+' l/100 km (z '+nf(ik,0)+' km)':''].filter(Boolean).join(' · ')}</p>${miss?`<p class="note">Litry chybí u ${miss} z ${t.fuelN} tankování, součet litrů proto není úplný.</p>`:''}${!ik&&t.fuelN?'<p class="note">Spotřeba se ukáže, až budou u dvou po sobě jdoucích tankování litry i stav tachometru.</p>':''}`}
+      extra=`<p class="note">${[t.liters?nf(t.liters,1)+' l':'',t.litPr?'průměr '+nf(t.litKc/t.litPr)+' Kč/l':'',t.kmFuel?'ujeto '+nf(t.kmFuel,0)+' km':'',ik?'spotřeba '+(ik<1500||iv.some(x=>x.est)?'asi ':'')+nf(il/ik*100,1)+' l/100 km (z '+nf(ik,0)+' km)':''].filter(Boolean).join(' · ')}</p>${miss?`<p class="note">Litry chybí u ${miss} z ${t.fuelN} tankování, součet litrů proto není úplný.</p>${list.some(needLit)?`<div class="btns"><button class="btn ghost" id="litBtn">Doplnit litry z účtenek</button></div>`:''}`:''}${!ik&&t.fuelN?'<p class="note">Spotřeba se ukáže, až budou dva zápisy tachometru a mezi nimi tankování.</p>':''}`}
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
     v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} – ${perLbl()}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${ty.out?'−':'+'}${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section></div>`;
+    if($('litBtn'))$('litBtn').onclick=()=>fillLiters(true);
   }
 }
 
@@ -553,10 +557,10 @@ async function prep(src,mode){
   x.putImageData(d,0,0);
   return new Promise(ok=>c.toBlob(ok,'image/png'));
 }
-async function ocrReceipt(src){
+async function ocrReceipt(src,quiet){
   let r1;try{r1=parseReceipt(await ocr(await prep(src,'bin')))}catch(e){if(e?.code==='ocr_load')throw e;r1=null}
-  if(r1&&r1.amount&&r1.date)return r1;
-  toast('Čtu účtenku ještě jednou…',60000);
+  if(r1&&r1.amount&&r1.date&&(r1.type!=='fuel'||r1.liters))return r1;
+  if(!quiet)toast('Čtu účtenku ještě jednou…',60000);
   const r2=parseReceipt(await ocr(await prep(src,'gray').catch(()=>src)));
   if(!r1)return r2;
   for(const k of ['amount','date','liters','place','note'])if(!r1[k]&&r2[k])r1[k]=r2[k];
@@ -624,6 +628,7 @@ function parseReceipt(raw){
     for(let k=0;k+2<ns.length;k++){const [a,b,c]=ns.slice(k,k+3);if(a>0&&a<150&&b>=20&&b<=70&&Math.abs(a*b-c)/c<.01){fuelLine=true;if(!liters)liters=a;if(!amount||Math.abs(amount-c)/c>.01)amount=c;break}}
     if(fuelLine)break}
   if(!liters&&amount){const dm=all.match(/(?:diesel|nafta|natural|benzin|motion)\D{0,6}?(?:\bl|\b1|ltr)\s?:\s*(\d{1,3}[,.]\d{2,3})/);if(dm){const L=num(dm[1]),pr=amount/L;if(pr>=20&&pr<=70)liters=L}}
+  if(!liters&&amount){const um=all.match(/(\d{2}[,.]\d{1,2})\s?(?:kc|czk)?\s?\/\s?(?:l|ltr|litr)\b/);const pr=um?num(um[1]):0;if(pr>=20&&pr<=70&&amount/pr<150)liters=Math.round(amount/pr*100)/100}
   // kontrola částky: litry × cena/l
   if(!fuelLine&&liters){const pm=all.match(/[x×*]\s?(\d{2}[,.]\d{1,2})/);const pr=pm?num(pm[1]):0;
     if(pr>=20&&pr<=70){const exp=liters*pr;if(!amount||Math.abs(amount-exp)/exp>.01){const all$=pl.flatMap(t=>money(t));const v=all$.find(x=>Math.abs(x-exp)/exp<.01);if(v)amount=v}}}
@@ -647,6 +652,35 @@ function parseReceipt(raw){
   if(brule){const [type,cat]=brule,i=bi;return{type,cat,amount,date,place,note:lines[i].replace(/[^\p{L}\d .,\-/]/gu,'').replace(/\s*\d{1,3}(?:[ .]\d{3})*[,.]\d{2}.*$/,'').trim().slice(0,40)}}
   for(const [type,cat,re] of RULES){let i=pl.findIndex(t=>re.test(t)&&money(t).length);if(i<0)i=pl.findIndex(t=>re.test(t));if(i>=0)return{type,cat,amount,date,place,note:lines[i].replace(/[^\p{L}\d .,\-/]/gu,'').replace(/\s*\d{1,3}(?:[ .]\d{3})*[,.]\d{2}.*$/,'').trim().slice(0,40)}}
   return{type:'run',cat:'Jiné',amount,date,place,note:''};
+}
+/* tankování s nahranou účtenkou, ale bez litrů: účtenku přečíst na pozadí a litry doplnit */
+const LIT_V=1,needLit=e=>e.type==='fuel'&&!(num(e.liters)>0)&&!!e.rc;
+let filling=false;
+async function fillLiters(manual){
+  if(filling){if(manual)toast('Už čtu účtenky…');return}
+  if(manual&&S.entries.some(e=>needLit(e)&&e.rc.drive)&&!hasToken()){await sync(true);if(!hasToken())return;if(filling)return}
+  filling=true;let ok=0,bad=0;
+  try{
+    const ids=S.entries.filter(e=>needLit(e)&&(manual||(L.litTry||{})[e.id]!==LIT_V)).map(e=>e.id);
+    for(const [n,id] of ids.entries()){
+      const e0=S.entries.find(x=>x.id===id);if(!e0||!needLit(e0))continue;
+      if(manual)toast(`Čtu účtenky… ${n+1} z ${ids.length}`,60000);
+      let r;
+      try{let blob=await idb.get(id).catch(()=>null);
+        if(!blob){if(!e0.rc.drive||!hasToken()){bad++;continue}blob=await(await gapi(`/drive/v3/files/${e0.rc.drive}?alt=media`)).blob()}
+        if(L.geminiKey)r=await askGemini('Na fotce je účtenka za pohonné hmoty. Odpověz POUZE JSON: {"amount":zaplacená částka v Kč,"liters":natankované litry,"place":"čerpací stanice, město"}. Co nejde přečíst, dej null.',blob).catch(()=>null);
+        if(!(num(r?.liters)>0))r=await ocrReceipt(blob,true);
+      }catch(err){bad++;if(err?.code==='ocr_load'||!navigator.onLine)break;continue}
+      while($('sheet').classList.contains('on'))await new Promise(k=>setTimeout(k,1000)); // nepřepisovat záznam pod otevřeným formulářem
+      const e=S.entries.find(x=>x.id===id);if(!e||!needLit(e))continue;
+      L.litTry={...(L.litTry||{}),[id]:LIT_V};localSave();
+      // cena za litr musí vycházet rozumně vůči částce v záznamu, jinak je čtení špatně
+      const l=num(r?.liters),p=l?num(e.amount)/l:0;
+      if(p>=20&&p<=70){e.liters=l;if(!e.place&&r.place)e.place=String(r.place).slice(0,80);await persist(e);ok++}else bad++;
+    }
+  }finally{filling=false}
+  if(ok)toast(`Litry doplněny z účtenek: ${ok}${bad?' · nepřečteno: '+bad:''}`,4500);
+  else if(manual)toast('Litry se z účtenek nepodařilo přečíst – doplň je ručně.',4500);
 }
 async function scan(blob,inForm,file){
   if(!canScan||scanning)return;scanning=true;
