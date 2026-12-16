@@ -199,13 +199,13 @@ const inPer=e=>{const d=e.date||'';return S.per?d>=perStart()&&d<=today():d.slic
 const perLbl=()=>S.per?PERS.find(x=>x[0]===S.per)[1].toLowerCase():String(S.year);
 function yearEntries(){return S.entries.filter(inPer)}
 function totals(list){
-  const t={fuel:0,run:0,rep:0,acc:0,friend:0,tripPaid:0,tripWait:0,liters:0,kmFuel:0,buy:0};
+  const t={fuel:0,run:0,rep:0,acc:0,friend:0,tripPaid:0,tripWait:0,liters:0,litKc:0,litN:0,fuelN:0,kmFuel:0,buy:0};
   for(const e of list){
     if(e.type==='odo'||e.type==='doc')continue;
     if(e.type==='trip'){const v=tripCalc(e).t;e.paid?t.tripPaid+=v:t.tripWait+=v}
     else if(isBuy(e))t.buy+=num(e.amount);
     else t[e.type]+=num(e.amount);
-    if(e.type==='fuel')t.liters+=num(e.liters);
+    if(e.type==='fuel'){t.fuelN++;const l=num(e.liters);if(l>0){t.liters+=l;if(num(e.amount)>0){t.litKc+=num(e.amount);t.litPr=(t.litPr||0)+l}t.litN++}}
   }
   const odo=list.filter(e=>(e.type==='fuel'||e.type==='odo')&&num(e.odo)>0).map(e=>num(e.odo));
   t.kmFuel=odo.length>1?Math.max(...odo)-Math.min(...odo):0;
@@ -216,11 +216,15 @@ function analyze(){
   const fu=S.entries.filter(e=>e.type==='fuel'&&num(e.odo)>0).sort((a,b)=>num(a.odo)-num(b.odo));
   const rides=S.entries.filter(e=>e.type==='odo');
   const iv=[];
-  for(let i=1;i<fu.length;i++){const a=fu[i-1],b=fu[i],km=num(b.odo)-num(a.odo),l=num(b.liters);if(km<=0||!l)continue;
+  for(let i=1;i<fu.length;i++){const a=fu[i-1],b=fu[i],km=num(b.odo)-num(a.odo);let l=num(b.liters);if(km<=0||!l)continue;
+    // tankování bez tachometru mezi tím: litry přičíst; když chybí (nebo nejde určit pořadí), úsek nejde spočítat
+    const mid=S.entries.filter(e=>e.type==='fuel'&&!(num(e.odo)>0)&&(e.date||'')>=(a.date||'')&&(e.date||'')<=(b.date||''));
+    if(mid.some(e=>!num(e.liters)||e.date===a.date||e.date===b.date))continue;
+    l+=mid.reduce((x,e)=>x+num(e.liters),0);
     const rs=rides.filter(r=>num(r.odo)>0?num(r.odo)>num(a.odo)&&num(r.odo)<=num(b.odo):(r.date||'')>(a.date||'')&&(r.date||'')<=(b.date||''));
     const share={};for(const r of rs)for(const t of r.tags||[])share[t]=(share[t]||0)+(num(r.km)?num(r.km)/km:1);
     for(const t in share)share[t]=Math.min(1,share[t]);
-    iv.push({a,b,km,l,lp:l/km*100,kc:num(b.amount),share})}
+    iv.push({a,b,km,l,lp:l/km*100,kc:num(b.amount)+mid.reduce((x,e)=>x+num(e.amount),0),share})}
   const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0),lp=arr=>{const k=sum(arr,x=>x.km);return k?sum(arr,x=>x.l)/k*100:0};
   const tags=[...new Set(iv.flatMap(x=>Object.keys(x.share)))];
   const byTag=tags.map(t=>{const w=iv.filter(x=>(x.share[t]||0)>=.3);return{t,lp:lp(w),n:w.length,km:sum(w,x=>x.km)}}).filter(x=>x.n);
@@ -320,7 +324,8 @@ function render(){
       const by={};fr.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));
       v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">Náhrady – ${perLbl()}</h2><span class="num" style="color:var(--grn)">+${kc(sf+t.tripPaid+t.tripWait)}</span></div><div class="split"><div class="r"><span>Spolujízda</span><span class="num">${kc(sf)}</span></div><div class="r"><span>Služební cesty – proplaceno</span><span class="num">${kc(t.tripPaid)}</span></div><div class="r"><span>Služební cesty – čeká na proplacení</span><span class="num">${kc(t.tripWait)}</span></div>${Object.keys(by).length>1?Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span class="note">${esc(w)}</span><span class="num note">${kc(x)}</span></div>`).join(''):''}</div><div class="btns"><button class="btn ghost" id="nahFr">+ Spolujízda</button><button class="btn ghost" id="nahTr">+ Služební cesta</button></div></section><section class="card">${listHTML([...fr,...tr])}</section></div>`;return}
     if(S.tab==='trip')extra=`<p class="note">Proplaceno ${kc(t.tripPaid)} · čeká ${kc(t.tripWait)}. Ťukni na cestu a přepni stav.</p>`;
-    if(S.tab==='fuel')extra=`<p class="note">${nf(t.liters,1)} l${t.liters?' · průměr '+nf(t.fuel/t.liters)+' Kč/l':''}${t.kmFuel?' · ujeto '+nf(t.kmFuel,0)+' km · '+nf(t.liters/t.kmFuel*100,1)+' l/100 km (orientačně)':''}</p>`;
+    if(S.tab==='fuel'){const iv=analyze().iv.filter(x=>inPer(x.b)),ik=iv.reduce((a,x)=>a+x.km,0),il=iv.reduce((a,x)=>a+x.l,0),miss=t.fuelN-t.litN;
+      extra=`<p class="note">${[t.liters?nf(t.liters,1)+' l':'',t.litPr?'průměr '+nf(t.litKc/t.litPr)+' Kč/l':'',t.kmFuel?'ujeto '+nf(t.kmFuel,0)+' km':'',ik?'spotřeba '+nf(il/ik*100,1)+' l/100 km (z '+nf(ik,0)+' km)':''].filter(Boolean).join(' · ')}</p>${miss?`<p class="note">Litry chybí u ${miss} z ${t.fuelN} tankování, součet litrů proto není úplný.</p>`:''}${!ik&&t.fuelN?'<p class="note">Spotřeba se ukáže, až budou u dvou po sobě jdoucích tankování litry i stav tachometru.</p>':''}`}
     if(S.tab==='friend'){const by={};list.forEach(e=>by[e.who||'?']=(by[e.who||'?']||0)+num(e.amount));extra=Object.keys(by).length?'<div class="split">'+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([w,x])=>`<div class="r"><span>${esc(w)}</span><span class="num">${kc(x)}</span></div>`).join('')+'</div>':''}
     v.innerHTML=`<div class="tabview"><section class="card"><div class="tabsum"><h2 style="margin:0">${ty.n} – ${perLbl()}</h2><span class="num" style="color:${ty.out?'var(--cor)':'var(--grn)'}">${ty.out?'−':'+'}${kc(sum)}</span></div>${extra}</section><section class="card">${listHTML(list)}</section></div>`;
   }
